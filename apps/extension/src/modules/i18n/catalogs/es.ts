@@ -4,6 +4,7 @@ import { options } from "./es/options"
 import { actions } from "./es/actions"
 import { sidepanel } from "./es/sidepanel"
 import { spotlight } from "./es/spotlight"
+import { switcher } from "./es/switcher"
 import { background } from "./es/background"
 import { manifest } from "./es/manifest"
 import { onboarding } from "./es/onboarding"
@@ -14,6 +15,7 @@ export const es: Catalog = {
   ...actions,
   ...sidepanel,
   ...spotlight,
+  ...switcher,
   ...background,
   ...manifest,
   ...onboarding,

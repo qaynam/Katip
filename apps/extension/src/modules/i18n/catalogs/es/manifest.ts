@@ -5,6 +5,8 @@ export const manifest: CatalogSection<"manifest"> = {
   "manifest.command.openSidePanel": "Abrir el panel lateral",
   "manifest.command.openSpotlight":
     "Abrir la paleta de comandos para buscar pestañas, elementos fijados y espacios",
+  "manifest.command.openTabSwitcher":
+    "Abrir el selector de pestañas para cambiar entre las recientes",
   "manifest.command.editCurrentUrl":
     "Editar la dirección de la pestaña activa en la paleta de comandos y abrir lo elegido en esa pestaña",
   "manifest.command.copyUrl":

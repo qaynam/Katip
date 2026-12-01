@@ -4,6 +4,7 @@ import { options } from "./en/options"
 import { actions } from "./en/actions"
 import { sidepanel } from "./en/sidepanel"
 import { spotlight } from "./en/spotlight"
+import { switcher } from "./en/switcher"
 import { background } from "./en/background"
 import { manifest } from "./en/manifest"
 import { onboarding } from "./en/onboarding"
@@ -14,6 +15,7 @@ export const en = {
   ...actions,
   ...sidepanel,
   ...spotlight,
+  ...switcher,
   ...background,
   ...manifest,
   ...onboarding,

@@ -34,6 +34,16 @@ export {
   SpotlightServerMessage,
 } from "./spotlight-port"
 export {
+  SwitcherTab,
+  TAB_SWITCHER_PAGE_PATH,
+  TAB_SWITCHER_PORT_NAME,
+  TabSwitcherClientMessage,
+  type TabSwitcherOpening,
+  tabSwitcherOpeningOf,
+  tabSwitcherPageUrl,
+  TabSwitcherServerMessage,
+} from "./tab-switcher-port"
+export {
   FavoriteView,
   LiveFolderStatus,
   LiveItemView,

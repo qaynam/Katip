@@ -29,6 +29,7 @@ import {
   PAGE_NOTICE_PORT_NAME,
   SIDEBAR_PORT_NAME,
   SPOTLIGHT_PORT_NAME,
+  TAB_SWITCHER_PORT_NAME,
 } from "#protocol"
 import { AUTO_ARCHIVE_ALARM, runAutoArchive, scheduleAutoArchive } from "./auto-archive"
 import { noticeBackgroundTab, servePageNotice } from "./background-tab-notice"
@@ -57,7 +58,9 @@ import { SidebarHub } from "./sidebar-hub"
 import { runSpotlightChoice } from "./spotlight-choice"
 import { SpotlightHub } from "./spotlight-hub"
 import { urlOf } from "./tab-admission"
+import { TabPreviews } from "./tab-previews"
 import { TabSounds } from "./tab-sounds"
+import { switchToTab, TabSwitcherHub } from "./tab-switcher"
 import { numberedSpaceName, translate } from "./translation"
 
 const byWindowThenIndex = Order.combine(
@@ -148,6 +151,8 @@ export const program = Effect.gen(function* () {
     )(Effect.timeout(Effect.flatten(Effect.tap(Effect.exit(effect), () => settlePins)), timeLimit))
   const hub = yield* SidebarHub
   const spotlight = yield* SpotlightHub
+  const tabSwitcher = yield* TabSwitcherHub
+  const tabPreviews = yield* TabPreviews
   const events = yield* BrowserEvents
 
   const publishViews = yield* makeDebounced(hub.publish, "30 millis")
@@ -208,6 +213,22 @@ export const program = Effect.gen(function* () {
       Match.tag("TabUpdated", ({ changes, tab }) =>
         changes.url === undefined ? Effect.void : tabSounds.followNavigation(tab),
       ),
+      Match.orElse(() => Effect.void),
+    )
+
+  // Not in turn with the changes: a picture waits a moment for the page to be drawn, and nothing
+  // else waits on it
+  const followTabPreviews = (event: BrowserEvent) =>
+    Match.value(event).pipe(
+      Match.tag("TabActivated", ({ tabId, windowId }) =>
+        tabSwitcher.pictureWhenSettled({ id: tabId, windowId }),
+      ),
+      Match.tag("TabUpdated", ({ changes, tab }) =>
+        changes.status === "complete" && tab.active
+          ? tabSwitcher.pictureWhenSettled(tab)
+          : Effect.void,
+      ),
+      Match.tag("TabRemoved", ({ tabId }) => tabPreviews.forget(tabId)),
       Match.orElse(() => Effect.void),
     )
 
@@ -299,6 +320,19 @@ export const program = Effect.gen(function* () {
           )
           return
         }
+        if (port.name === TAB_SWITCHER_PORT_NAME) {
+          yield* Effect.forkScoped(
+            tabSwitcher.serve(port, (tabId) =>
+              serialize(switchToTab(tabId)).pipe(
+                Effect.catchTag("TimeoutError", () =>
+                  Effect.logError("Switching to a tab didn't finish in time"),
+                ),
+                Effect.tap(() => afterChange),
+              ),
+            ),
+          )
+          return
+        }
         if (port.name === EXPORT_PORT_NAME) {
           yield* Effect.forkScoped(serveDataExport(port, serialize(exportFileContent)))
           return
@@ -341,7 +375,10 @@ export const program = Effect.gen(function* () {
     Stream.runForEach((event) =>
       Effect.andThen(
         logFailure(`Couldn't handle ${event._tag}`)(handleEvent(event)),
-        Effect.andThen(followTabSounds(event), afterChange),
+        Effect.andThen(
+          Effect.all([followTabSounds(event), followTabPreviews(event)], { discard: true }),
+          afterChange,
+        ),
       ),
     ),
     Effect.forkScoped(),
@@ -364,7 +401,7 @@ export const program = Effect.gen(function* () {
 /** The services {@link program} uses, apart from the Chrome APIs. */
 // Not merged side by side: Spotlight's search asks the side panel hub whether a side panel is
 // open, so it is built on that hub
-export const applicationLayer = SpotlightHub.layer.pipe(
+export const applicationLayer = Layer.mergeAll(SpotlightHub.layer, TabSwitcherHub.layer).pipe(
   Layer.provideMerge(SidebarHub.layer),
   Layer.provideMerge(
     Layer.mergeAll(
@@ -377,6 +414,7 @@ export const applicationLayer = SpotlightHub.layer.pipe(
       TabGroupSync.layer,
       LiveFolders.layer,
       TabSounds.layer.pipe(Layer.provideMerge(SoundSettings.layer)),
+      TabPreviews.layer,
     ),
   ),
 )

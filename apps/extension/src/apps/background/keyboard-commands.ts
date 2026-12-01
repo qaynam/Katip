@@ -8,6 +8,7 @@ import { KatipState } from "./katip-state"
 import { runSidebarCommand } from "./sidebar-commands"
 import { buildSidebarView } from "./sidebar-view-source"
 import { openSpotlight } from "./spotlight-window"
+import { openTabSwitcher } from "./tab-switcher"
 import { urlOf } from "./tab-admission"
 import { KeyboardCommand } from "./keyboard-command"
 
@@ -100,6 +101,7 @@ export const runKeyboardCommand = (command: string, activeTab: Option.Option<Bro
   Match.value(command).pipe(
     Match.when(KeyboardCommand.openSpotlight, () => openSpotlightFrom(activeTab)),
     Match.when(KeyboardCommand.editCurrentUrl, () => editAddressOf(activeTab)),
+    Match.when(KeyboardCommand.openTabSwitcher, () => openTabSwitcher(activeTab)),
     Match.orElse(() =>
       Option.match(activeTab, {
         onNone: () => Effect.void,

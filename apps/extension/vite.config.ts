@@ -97,13 +97,14 @@ const emitThirdPartyNotices = (): Plugin => ({
 })
 
 // Vite writes each page's script tag anew and drops attributes it doesn't know, so the attribute
-// that holds Spotlight's first frame back until its script has run is added to the built page
+// that holds the first frame of Spotlight and the tab switcher back until its script has run is
+// added to the built page
 const holdSpotlightFirstFrame = (): Plugin => ({
   name: "katip:hold-spotlight-first-frame",
   transformIndexHtml: {
     order: "post",
     handler: (html, { path }) =>
-      path.endsWith("/spotlight/index.html")
+      path.endsWith("/spotlight/index.html") || path.endsWith("/switcher/index.html")
         ? html.replace('<script type="module"', '<script type="module" blocking="render"')
         : html,
   },
@@ -170,6 +171,7 @@ export default defineConfig(({ mode }) => {
           options: fromRoot("./src/apps/options/index.html"),
           offscreen: fromRoot("./src/apps/offscreen/index.html"),
           spotlight: fromRoot("./src/apps/spotlight/index.html"),
+          switcher: fromRoot("./src/apps/switcher/index.html"),
           onboarding: fromRoot("./src/apps/onboarding/index.html"),
           background: fromRoot("./src/apps/background/main.ts"),
           "page-sound": fromRoot("./src/apps/page-sound/main.ts"),

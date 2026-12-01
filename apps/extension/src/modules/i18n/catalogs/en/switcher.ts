@@ -1,0 +1,11 @@
+import type { Message } from "../../message"
+
+export const switcher = {
+  "switcher.documentTitle": "Tab Switcher",
+  "switcher.tabs.label": "Recent tabs",
+  "switcher.loading": "Loading…",
+  "switcher.empty": "No tabs to switch to",
+  "switcher.unreachable": "Couldn’t connect to Katip. Try again.",
+  "switcher.pictures.detail": "Only the page you open the switcher from gets a picture",
+  "switcher.pictures.allow": "Picture Every Page",
+} as const satisfies Readonly<Record<string, Message>>

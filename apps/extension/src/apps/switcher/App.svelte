@@ -1,0 +1,601 @@
+<script lang="ts">
+  import { onMount, tick } from "svelte"
+  import type { SwitcherMessageKey, Translator } from "#modules/i18n"
+  import type { ColorScheme, SpaceTheme } from "#modules/theme"
+  import type { TabId } from "#platform/browser"
+  import type { SwitcherTab } from "#protocol"
+  import { spotlightAppearance } from "../spotlight/logic/appearance"
+  import { currentSystemScheme, watchSystemScheme } from "../spotlight/state/system-scheme"
+  import {
+    ANSWER_SOON_MS,
+    type SwitcherPicture,
+    type SwitcherTabs,
+    type TabSwitcherConnection,
+  } from "./connection"
+  import { fitGrid, GRID_GAP, gridSizeOf } from "./logic/grid-layout"
+  import type { ScreenRect } from "./logic/page-rect"
+
+  interface Props {
+    connection: TabSwitcherConnection
+    faviconUrl: (pageUrl: string) => string
+    /** Closes the switcher's window. */
+    close: () => void
+    translator: Translator<SwitcherMessageKey>
+    /** The theme of the Space in the window the switcher was opened over. */
+    spaceTheme?: SpaceTheme | null
+    /**
+     * Asks for access to every site, which Katip needs to picture every page. Resolves to whether
+     * it was granted. Chrome asks only in response to a click, so it is called as the button is.
+     */
+    askToPictureEveryPage: () => Promise<boolean>
+    /**
+     * Makes the window narrower by `width` and shorter by `height`, keeping it centered where it
+     * is, and resolves once the page has the new size.
+     */
+    shrinkWindow: (by: { width: number; height: number }) => Promise<void>
+    /** Called once the switcher is ready to be seen: laid out, and its window shrunk to fit. */
+    onReady: () => void
+    /**
+     * Where the page of `tabId` shows on the screen, in the screen's coordinates; null when that
+     * can't be told.
+     */
+    pageRectOf: (tabId: TabId) => Promise<ScreenRect | null>
+  }
+
+  const {
+    connection,
+    faviconUrl,
+    close,
+    translator,
+    spaceTheme = null,
+    askToPictureEveryPage,
+    shrinkWindow,
+    onReady,
+    pageRectOf,
+  }: Props = $props()
+  const t = $derived(translator.t)
+
+  const GRID_ID = "switcher-tabs"
+  // Around the grid, inside the space it fills
+  const GRID_PADDING = 16
+  const optionId = (index: number) => `switcher-tab-${index}`
+
+  let shown = $state<SwitcherTabs | "loading" | "unreachable">("loading")
+  let selectedIndex = $state(0)
+  let isChoosing = $state(false)
+  let isAsking = $state(false)
+  // Whether Katip is taking long enough to answer to say so: before then, a note flashing up for a
+  // moment would only distract
+  let isAnswerLate = $state(false)
+  let pictured = $state<SwitcherPicture | null>(null)
+  let space = $state({ width: 0, height: 0 })
+  let systemScheme = $state<ColorScheme>(currentSystemScheme())
+
+  const allTabs = $derived(
+    typeof shown === "string"
+      ? []
+      : shown.tabs.map((tab) =>
+          tab.tabId === pictured?.tabId ? { ...tab, preview: pictured.image } : tab,
+        ),
+  )
+  // Laid out to fit without scrolling: the tabs that don't fit even small are the oldest, which the
+  // Command Palette finds better
+  const layout = $derived(
+    fitGrid(space.width - GRID_PADDING * 2, space.height - GRID_PADDING * 2, allTabs.length),
+  )
+  const tabs = $derived(allTabs.slice(0, layout.shown))
+  // Where the page the switcher was opened over shows on the screen: null where that can't be
+  // told, undefined until it's known
+  let callerPage = $state<ScreenRect | null | undefined>(undefined)
+  // That page as pictured as the switcher opened, and until then, as it was pictured last: a new
+  // picture takes a moment, and the window would come up without one meanwhile
+  const backdrop = $derived.by(() => {
+    if (callerPage === undefined || typeof shown === "string") return null
+    const image = pictured?.image ?? shown.tabs[0]?.preview ?? null
+    return image === null ? null : { image, page: callerPage }
+  })
+  let pictureTaken: () => void = () => {}
+  const firstPicture = new Promise<void>((resolve) => {
+    pictureTaken = resolve
+  })
+  // Where the window's page starts on the screen, below its title bar
+  const placeOfWindow = () => ({
+    left: window.screenX + (window.outerWidth - window.innerWidth) / 2,
+    top: window.screenY + window.outerHeight - window.innerHeight,
+  })
+  let place = $state(placeOfWindow())
+  const appearance = $derived(spotlightAppearance(spaceTheme, systemScheme))
+
+  // The window then shrinks to the grid, once, so that the space around it is the same all round:
+  // pictures as wide to tall as a page leave a grid that seldom fills the window both ways
+  let isFitted = false
+  $effect(() => {
+    if (isFitted || shown === "loading") return
+    const hasTabs = typeof shown !== "string" && tabs.length > 0
+    const grid = hasTabs ? gridSizeOf(layout) : null
+    if (hasTabs && (grid === null || callerPage === undefined)) return
+    isFitted = true
+    const by =
+      grid === null
+        ? { width: 0, height: 0 }
+        : {
+            width: Math.max(0, Math.floor(space.width - GRID_PADDING * 2 - grid.width)),
+            height: Math.max(0, Math.floor(space.height - GRID_PADDING * 2 - grid.height)),
+          }
+    void (by.width > 1 || by.height > 1 ? shrinkWindow(by) : Promise.resolve())
+      .then(() => (backdrop === null ? whileWaiting(firstPicture, PICTURE_WAIT_MS) : undefined))
+      .then(picturesDecoded)
+      .then(onReady)
+  })
+
+  // Long enough for the page to be pictured when Chrome can take the picture at once
+  const PICTURE_WAIT_MS = 150
+  // Long enough to decode a window's worth of pictures
+  const DECODE_WAIT_MS = 150
+  const whileWaiting = (until: Promise<unknown>, ms: number) =>
+    Promise.race([until, new Promise((resolve) => setTimeout(resolve, ms))])
+
+  let root = $state<HTMLElement>()
+  // Shown before its pictures are decoded, the switcher would show them in one by one
+  const picturesDecoded = async () => {
+    await tick()
+    const images = [...(root?.querySelectorAll("img") ?? [])]
+    await whileWaiting(
+      // jsdom has no decode()
+      Promise.all(images.map((image) => image.decode?.().catch(() => {}))),
+      DECODE_WAIT_MS,
+    )
+  }
+
+  // Letting go of the shortcut's keys doesn't switch, as it does with Alt+Tab: the window hears them
+  // let go of only once it's in front, which may be before or after they are, so the same press
+  // would switch at once one time and stay open the next
+
+  const select = (index: number) => {
+    if (tabs.length === 0) return
+    selectedIndex = (index + tabs.length) % tabs.length
+  }
+
+  const choose = async (index: number) => {
+    const tab: SwitcherTab | undefined = tabs[index]
+    if (tab === undefined || isChoosing) return
+    isChoosing = true
+    await connection.choose(tab.tabId)
+    close()
+  }
+
+  const onkeydown = (event: KeyboardEvent) => {
+    const step = (() => {
+      switch (event.key) {
+        case "Tab":
+          return event.shiftKey ? -1 : 1
+        case "ArrowRight":
+          return 1
+        case "ArrowLeft":
+          return -1
+        case "ArrowDown":
+          return layout.columns
+        case "ArrowUp":
+          return -layout.columns
+        default:
+          return null
+      }
+    })()
+    if (step !== null) {
+      event.preventDefault()
+      select(selectedIndex + step)
+    } else if (event.key === "Enter") {
+      event.preventDefault()
+      void choose(selectedIndex)
+    } else if (event.key === "Escape") {
+      event.preventDefault()
+      close()
+    }
+  }
+
+  // Chrome's question about access takes the focus from the window, which mustn't close it
+  const onblur = () => {
+    if (!isAsking && !isChoosing) close()
+  }
+
+  const askForPictures = async () => {
+    isAsking = true
+    try {
+      const granted = await askToPictureEveryPage()
+      if (granted && typeof shown !== "string") shown = { ...shown, picturesEveryPage: true }
+    } finally {
+      isAsking = false
+    }
+  }
+
+  // Only for web pages: the host of Katip's own pages, or of the browser's, is an ID or nothing
+  const hostOf = (url: string) =>
+    URL.canParse(url) && /^https?:$/.test(new URL(url).protocol) ? new URL(url).host : ""
+
+  const measure = (element: HTMLElement) => {
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) {
+        space = { width: entry.contentRect.width, height: entry.contentRect.height }
+      }
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }
+
+  onMount(() => {
+    connection.onAdvance(() => select(selectedIndex + 1))
+    connection.onPictured((picture) => {
+      pictured = picture
+      pictureTaken()
+    })
+    const lateAnswer = setTimeout(() => {
+      isAnswerLate = true
+    }, ANSWER_SOON_MS)
+    void connection.tabs.then((answer) => {
+      shown = answer ?? "unreachable"
+      // The tab left from leads, so the one to go back to is the next
+      selectedIndex = answer !== null && answer.tabs.length > 1 ? 1 : 0
+      const leftFrom = answer?.tabs[0]
+      if (leftFrom === undefined) callerPage = null
+      else {
+        void pageRectOf(leftFrom.tabId)
+          .catch(() => null)
+          .then((page) => {
+            callerPage = page
+          })
+      }
+    })
+    const stopWatchingScheme = watchSystemScheme((scheme) => {
+      systemScheme = scheme
+    })
+    return () => {
+      clearTimeout(lateAnswer)
+      stopWatchingScheme()
+    }
+  })
+</script>
+
+<svelte:window {onkeydown} {onblur} onresize={() => (place = placeOfWindow())} />
+
+<div
+  bind:this={root}
+  class="switcher"
+  data-scheme={appearance.scheme}
+  style:--background={appearance.background}
+  style:--text={appearance.text}
+  style:--text-muted={appearance.mutedText}
+  style:--accent={appearance.accent}
+  style:--active={appearance.activeSurface}
+  style:--divider={appearance.divider}
+>
+  <!-- Extensions can't open a window that lets what's behind it show through, so the page it was
+       opened over is drawn instead, where it is behind the window, blurred as through frosted
+       glass. Where that can't be told, the page is spread over the whole window -->
+  {#if backdrop !== null}
+    <div class="backdrop" aria-hidden="true">
+      {#if backdrop.page === null}
+        <img class="spread" src={backdrop.image} alt="" />
+      {:else}
+        <img
+          src={backdrop.image}
+          alt=""
+          style:left="{backdrop.page.left - place.left}px"
+          style:top="{backdrop.page.top - place.top}px"
+          style:width="{backdrop.page.width}px"
+          style:height="{backdrop.page.height}px"
+        />
+      {/if}
+    </div>
+  {/if}
+  <div class="space" {@attach measure}>
+    {#if shown === "loading"}
+      {#if isAnswerLate}
+        <p class="status">{t("switcher.loading")}</p>
+      {/if}
+    {:else if shown === "unreachable"}
+      <p class="status">{t("switcher.unreachable")}</p>
+    {:else if tabs.length === 0}
+      <p class="status">{t("switcher.empty")}</p>
+    {:else}
+      <div
+        id={GRID_ID}
+        class="grid"
+        role="listbox"
+        tabindex="-1"
+        aria-label={t("switcher.tabs.label")}
+        aria-activedescendant={optionId(selectedIndex)}
+        style:padding="{GRID_PADDING}px"
+        style:gap="{GRID_GAP}px"
+        style:grid-template-columns={layout.tabWidth === null
+          ? `repeat(${layout.columns}, minmax(0, 1fr))`
+          : `repeat(${layout.columns}, ${layout.tabWidth}px)`}
+      >
+        {#each tabs as tab, index (tab.tabId)}
+          <div
+            id={optionId(index)}
+            class="tab"
+            role="option"
+            tabindex="-1"
+            aria-selected={index === selectedIndex}
+            aria-label={tab.title}
+            onpointermove={() => select(index)}
+            onclick={() => void choose(index)}
+            onkeydown={() => {}}
+          >
+            <div
+              class="picture"
+              style:height={layout.pictureHeight === null ? null : `${layout.pictureHeight}px`}
+            >
+              {#if tab.preview === null}
+                <img class="picture-icon" src={faviconUrl(tab.url)} alt="" width="32" height="32" />
+              {:else}
+                <img class="picture-page" src={tab.preview} alt="" />
+              {/if}
+            </div>
+            <div class="label">
+              <div class="caption">
+                <img class="icon" src={faviconUrl(tab.url)} alt="" width="16" height="16" />
+                <span class="title">{tab.title}</span>
+              </div>
+              <span class="host">{hostOf(tab.url)}</span>
+            </div>
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
+  {#if typeof shown !== "string" && !shown.picturesEveryPage}
+    <footer class="offer">
+      <span class="offer-detail">{t("switcher.pictures.detail")}</span>
+      <button type="button" class="offer-button" onclick={() => void askForPictures()}>
+        {t("switcher.pictures.allow")}
+      </button>
+    </footer>
+  {/if}
+</div>
+
+<style>
+  .switcher {
+    --hairline: color-mix(in srgb, var(--text) 10%, transparent);
+    --well: color-mix(in srgb, var(--text) 7%, transparent);
+    /* Stronger than the muted text elsewhere: the page showing through a tab can be dark under
+       dark text, or light under light text */
+    --tab-muted: color-mix(in srgb, var(--text) 72%, transparent);
+    box-sizing: border-box;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--background);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.35;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* The shadow under the active tab's row in the sidebar (see sidepanel/theme.css) */
+  .switcher[data-scheme="light"] {
+    color-scheme: light;
+    --active-shadow: 0 1px 2px rgb(0 0 0 / 0.07), 0 0 0 0.5px rgb(0 0 0 / 0.05);
+  }
+
+  .switcher[data-scheme="dark"] {
+    color-scheme: dark;
+    --active-shadow: 0 1px 2px rgb(0 0 0 / 0.28), inset 0 0 0 0.5px rgb(255 255 255 / 0.06);
+  }
+
+  .switcher :global(*),
+  .switcher :global(*::before),
+  .switcher :global(*::after) {
+    box-sizing: border-box;
+  }
+
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    animation: backdrop-in 160ms ease-out;
+  }
+
+  .backdrop img {
+    position: absolute;
+    filter: blur(28px) saturate(1.4);
+  }
+
+  /* Blurred, the picture fades out toward its edges, which scaled up fall outside the window */
+  .backdrop img.spread {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.15);
+  }
+
+  /* The Space's colors, faint enough for the page to show through. Not color-mix(): a theme of
+     several colors is a gradient */
+  .backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--background);
+    opacity: 0.4;
+  }
+
+  @keyframes backdrop-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .backdrop {
+      animation: none;
+    }
+  }
+
+  /* The grid is centered in what's left of the window, so a few tabs sit in its middle */
+  .space {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Each tab and note stands on a surface of its own, more of the Space's colors than the page
+     behind, so it stands out from it without glaring over a page much darker or lighter */
+  .status,
+  .tab {
+    position: relative;
+    isolation: isolate;
+    box-shadow: 0 0 0 1px var(--hairline);
+  }
+
+  /* Not color-mix(): a theme of several colors is a gradient */
+  .status::before,
+  .tab::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--background);
+    opacity: 0.6;
+  }
+
+  .status {
+    margin: 0;
+    padding: 16px 24px;
+    border-radius: 14px;
+    color: var(--text-muted);
+  }
+
+  .grid {
+    display: grid;
+    max-width: 100%;
+    outline: none;
+  }
+
+  /* The picture reaches the tab's edges, and the label beneath it is as tall as grid-layout.ts
+     lays it out: its TAB_CAPTION_HEIGHT is the label's padding, the caption and the host */
+  .tab {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    cursor: default;
+  }
+
+  /* Drawn as the active tab's row is in the sidebar */
+  .tab[aria-selected="true"] {
+    box-shadow: var(--active-shadow);
+  }
+
+  .tab[aria-selected="true"]::before {
+    background: linear-gradient(var(--active), var(--active)), var(--background);
+    opacity: 1;
+  }
+
+  .picture {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: var(--well);
+  }
+
+  /* Cut to fit from its right and bottom: a page starts at its top left, where its name and
+     its heading usually are */
+  .picture-page {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top left;
+  }
+
+  .picture-icon {
+    border-radius: 6px;
+  }
+
+  .label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 12px;
+  }
+
+  .caption {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 20px;
+    min-width: 0;
+  }
+
+  .icon {
+    flex: none;
+    border-radius: 3px;
+  }
+
+  .title {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: 500;
+  }
+
+  .host {
+    height: 16px;
+    overflow: hidden;
+    line-height: 16px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--tab-muted);
+    font-size: 12px;
+  }
+
+  /* Shown only until every page may be pictured, so most of the time nothing sits below the tabs */
+  .offer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px 20px;
+    border-top: 1px solid var(--divider);
+    background: var(--background);
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  .offer-detail {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .offer-button {
+    flex: none;
+    padding: 4px 10px;
+    border: 1px solid var(--hairline);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font-size: 12px;
+  }
+
+  .offer-button:hover {
+    background: var(--well);
+  }
+
+  .offer-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+</style>

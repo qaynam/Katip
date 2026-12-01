@@ -29,6 +29,7 @@ const descriptionsTranslatedBy = (translator: Translator) => ({
   commands: {
     "open-spotlight": translator.t("manifest.command.openSpotlight"),
     "edit-current-url": translator.t("manifest.command.editCurrentUrl"),
+    "open-tab-switcher": translator.t("manifest.command.openTabSwitcher"),
     "copy-current-url": translator.t("manifest.command.copyUrl"),
     "copy-current-url-as-markdown": translator.t("manifest.command.copyMarkdownLink"),
     "quick-pin-toggle": translator.t("manifest.command.togglePin"),
@@ -50,6 +51,7 @@ test("a fresh install gets keys for the side panel, the Command Palette and both
           _execute_action: "⌃⌘S",
           "open-spotlight": "⌥T",
           "edit-current-url": "",
+          "open-tab-switcher": "",
           "copy-current-url": "⌃⇧C",
           "copy-current-url-as-markdown": "⌃⇧M",
           "quick-pin-toggle": "",
@@ -60,6 +62,7 @@ test("a fresh install gets keys for the side panel, the Command Palette and both
           _execute_action: "Alt+S",
           "open-spotlight": "Alt+T",
           "edit-current-url": "",
+          "open-tab-switcher": "",
           "copy-current-url": "Alt+C",
           "copy-current-url-as-markdown": "Alt+M",
           "quick-pin-toggle": "",

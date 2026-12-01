@@ -4,6 +4,7 @@ import { options } from "./ja/options"
 import { actions } from "./ja/actions"
 import { sidepanel } from "./ja/sidepanel"
 import { spotlight } from "./ja/spotlight"
+import { switcher } from "./ja/switcher"
 import { background } from "./ja/background"
 import { manifest } from "./ja/manifest"
 import { onboarding } from "./ja/onboarding"
@@ -14,6 +15,7 @@ export const ja: Catalog = {
   ...actions,
   ...sidepanel,
   ...spotlight,
+  ...switcher,
   ...background,
   ...manifest,
   ...onboarding,

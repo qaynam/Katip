@@ -138,6 +138,7 @@ export const options: CatalogSection<"options"> = {
   "options.commands.openSidePanel": "サイドパネルを開く",
   "options.commands.openSpotlight": "コマンドパレットを開く",
   "options.commands.editCurrentUrl": "現在のタブのアドレスを編集",
+  "options.commands.openTabSwitcher": "タブスイッチャーを開く",
   "options.commands.nextTabInSpace": "Space の次のタブへ移る",
   "options.commands.previousTabInSpace": "Space の前のタブへ移る",
   "options.commands.togglePin": "タブをピン留め／ピン留めを外す",

@@ -1,0 +1,88 @@
+import { Clock, Context, Effect, Layer, Ref, Semaphore } from "effect"
+import { BrowserApiError, type WindowId } from "#platform/browser"
+
+/** How wide a preview is drawn, in pixels, whatever the size of the page it was taken of. */
+export const PREVIEW_WIDTH = 480
+
+// Each capture is one of up to about a hundred kept at once, so it is kept small
+const PREVIEW_QUALITY = 0.7
+
+// Chrome refuses a third capture within a second, so each waits until this long after the last
+const CAPTURE_SPACING_MS = 500
+
+const base64Of = (bytes: Uint8Array): string => {
+  // In slices: spreading a whole image into one call passes more arguments than a call takes
+  const SLICE = 0x8000
+  let binary = ""
+  for (let start = 0; start < bytes.length; start += SLICE) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + SLICE))
+  }
+  return btoa(binary)
+}
+
+const shrink = async (capturedDataUrl: string): Promise<string> => {
+  const bitmap = await createImageBitmap(await (await fetch(capturedDataUrl)).blob())
+  const width = Math.min(PREVIEW_WIDTH, bitmap.width)
+  const height = Math.max(1, Math.round((bitmap.height / bitmap.width) * width))
+  const canvas = new OffscreenCanvas(width, height)
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, width, height)
+  bitmap.close()
+  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: PREVIEW_QUALITY })
+  return `data:image/jpeg;base64,${base64Of(new Uint8Array(await blob.arrayBuffer()))}`
+}
+
+export class TabCapture extends Context.Service<
+  TabCapture,
+  {
+    /**
+     * Takes a picture of the page shown in `windowId`, the page of its active tab, as a JPEG data
+     * URL {@link PREVIEW_WIDTH} pixels wide at most.
+     *
+     * @remarks
+     * Fails unless the extension may read that page: it needs access to every site
+     * (`<all_urls>`), or the temporary `activeTab` grant for that tab. Captures follow one
+     * another half a second apart at least, the most Chrome allows.
+     */
+    captureVisible(windowId: WindowId): Effect.Effect<string, BrowserApiError>
+  }
+>()("katip/platform/tab-capture/TabCapture") {
+  static readonly layer = Layer.effect(
+    TabCapture,
+    Effect.gen(function* () {
+      const turn = yield* Semaphore.make(1)
+      const lastCapturedAt = yield* Ref.make(Number.NEGATIVE_INFINITY)
+
+      // Only the capture itself takes a turn: shrinking it doesn't count against Chrome's limit
+      const takeTurn = <A, E>(capture: Effect.Effect<A, E>) =>
+        Semaphore.withPermits(
+          turn,
+          1,
+        )(
+          Effect.gen(function* () {
+            const wait = (yield* Ref.get(lastCapturedAt)) + CAPTURE_SPACING_MS
+            const now = yield* Clock.currentTimeMillis
+            if (wait > now) yield* Effect.sleep(wait - now)
+            yield* Ref.set(lastCapturedAt, yield* Clock.currentTimeMillis)
+            return yield* capture
+          }),
+        )
+
+      return TabCapture.of({
+        captureVisible: (windowId) =>
+          takeTurn(
+            Effect.tryPromise({
+              try: () => chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 80 }),
+              catch: (cause) => new BrowserApiError({ api: "tabs.captureVisibleTab", cause }),
+            }),
+          ).pipe(
+            Effect.flatMap((captured) =>
+              Effect.tryPromise({
+                try: () => shrink(captured),
+                catch: (cause) => new BrowserApiError({ api: "tabs.captureVisibleTab", cause }),
+              }),
+            ),
+          ),
+      })
+    }),
+  )
+}

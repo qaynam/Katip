@@ -4,6 +4,7 @@ import { options } from "./zh/options"
 import { actions } from "./zh/actions"
 import { sidepanel } from "./zh/sidepanel"
 import { spotlight } from "./zh/spotlight"
+import { switcher } from "./zh/switcher"
 import { background } from "./zh/background"
 import { manifest } from "./zh/manifest"
 import { onboarding } from "./zh/onboarding"
@@ -14,6 +15,7 @@ export const zh: Catalog = {
   ...actions,
   ...sidepanel,
   ...spotlight,
+  ...switcher,
   ...background,
   ...manifest,
   ...onboarding,

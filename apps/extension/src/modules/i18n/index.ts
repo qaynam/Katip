@@ -7,6 +7,7 @@ export {
   type TranslatorLoader,
 } from "./catalog-file"
 export { type SpotlightMessageKey, spotlightCatalogs } from "./spotlight-catalogs"
+export { type SwitcherMessageKey, switcherCatalogs } from "./switcher-catalogs"
 export {
   languageTagOf,
   Locale,

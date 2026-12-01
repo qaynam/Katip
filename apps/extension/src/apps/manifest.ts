@@ -54,6 +54,7 @@ const commands = {
   // itself, ⌘T among them, and the 4 commands Chrome lets suggest keys have theirs already. People
   // can still assign ⌘L to this and ⌘T to the Command Palette themselves
   "edit-current-url": { description: "manifest.command.editCurrentUrl" },
+  "open-tab-switcher": { description: "manifest.command.openTabSwitcher" },
   // Not ⌘⇧C, Ctrl+Shift+C or Alt+Shift+C: Chrome keeps them for itself and silently leaves a
   // suggested key it uses unassigned. Not ⌘⌃⇧C either: Chrome refuses to load a manifest that
   // suggests three modifiers. People who want ⌘⇧C can still assign it themselves
@@ -158,14 +159,17 @@ const manifestOf = (mode: BuildMode, version: string): chrome.runtime.ManifestV3
   // first clicked. Chrome warns about reading downloads, so requiring it would disable installed
   // copies on update until the warning is accepted
   optional_permissions: ["history", "notifications", "downloads", "downloads.open"],
-  // Live folder sources, and any site whose sound is sent to another output. Each is asked for
-  // only for the source or site it's needed for, so people who use neither are never asked
+  // Live folder sources, any site whose sound is sent to another output, and every page, which the
+  // tab switcher pictures as it's seen. Each is asked for only for the source, site or picture
+  // it's needed for, so people who use none of them are never asked. Every page is <all_urls>
+  // rather than the two patterns above it: Chrome pictures a page only with that one
   optional_host_permissions: [
     "https://mail.google.com/*",
     "https://github.com/*",
     "https://api.github.com/*",
     "https://*/*",
     "http://*/*",
+    "<all_urls>",
   ],
   icons: EXTENSION_ICONS,
   side_panel: { default_path: "sidepanel/index.html" },

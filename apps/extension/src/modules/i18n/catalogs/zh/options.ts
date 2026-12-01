@@ -128,6 +128,7 @@ export const options: CatalogSection<"options"> = {
   "options.commands.openSidePanel": "打开侧边栏",
   "options.commands.openSpotlight": "打开命令面板",
   "options.commands.editCurrentUrl": "编辑当前标签页的地址",
+  "options.commands.openTabSwitcher": "打开标签页切换器",
   "options.commands.nextTabInSpace": "切换到空间中的下一个标签页",
   "options.commands.previousTabInSpace": "切换到空间中的上一个标签页",
   "options.commands.togglePin": "固定或取消固定标签页",
