@@ -6,6 +6,7 @@ import { TabId, WindowId } from "#platform/browser"
 import type { SwitcherTab } from "#protocol"
 import App from "./App.svelte"
 import type { SwitcherPicture, SwitcherTabs, TabSwitcherConnection } from "./connection"
+import { TAB_HEIGHT, TAB_WIDTH } from "./logic/grid-layout"
 import type { ScreenRect } from "./logic/page-rect"
 
 // jsdom has no layout, so the space the tabs fill is whatever a test gives it
@@ -204,9 +205,9 @@ describe("the switcher's window", () => {
     const { shrinkWindow, onReady } = renderSwitcher()
 
     await waitFor(() => expect(onReady).toHaveBeenCalledOnce())
-    // Four tabs in two rows of two, 320 wide, in the 1168 by 668 left inside the padding
+    // Four tabs in one row, in the 1168 by 668 left inside the padding
     expect(shrinkWindow.mock.calls).toStrictEqual([
-      [{ width: 1168 - (2 * 320 + 8), height: 668 - (2 * (180 + 54) + 8) }],
+      [{ width: 1168 - (4 * TAB_WIDTH + 3 * 8), height: 668 - TAB_HEIGHT }],
     ])
   })
 
@@ -357,5 +358,70 @@ describe("pictures of every page", () => {
       asked: 1,
       closed: 0,
     })
+  })
+})
+
+describe("typing in the switcher", () => {
+  const typeQuery = async (text: string) => {
+    const field = screen.getByRole("combobox", { name: "Search tabs" })
+    await fireEvent.input(field, { target: { value: text } })
+  }
+
+  const optionTitles = async () =>
+    (await screen.findAllByRole("option")).map((option) => option.getAttribute("aria-label"))
+
+  it("narrows the tabs to those it matches, the first of them selected", async () => {
+    renderSwitcher()
+    await selectedTitle()
+
+    await typeQuery("cal")
+
+    expect({ titles: await optionTitles(), selected: await selectedTitle() }).toStrictEqual({
+      titles: ["Calendar"],
+      selected: "Calendar",
+    })
+  })
+
+  it("goes into the search from the first key, which has the focus as the switcher opens", async () => {
+    renderSwitcher()
+    await selectedTitle()
+
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Search tabs" }))
+  })
+
+  it("says when no tab matches", async () => {
+    renderSwitcher()
+    await selectedTitle()
+
+    await typeQuery("zzz")
+
+    expect(await screen.findByText("No tabs match")).toBeTruthy()
+  })
+
+  it("is cleared by Esc, which closes the switcher only once nothing is typed", async () => {
+    const { close } = renderSwitcher()
+    await selectedTitle()
+    await typeQuery("cal")
+
+    await fireEvent.keyDown(window, { key: "Escape" })
+    const afterFirst = { titles: await optionTitles(), closed: close.mock.calls.length }
+    await fireEvent.keyDown(window, { key: "Escape" })
+
+    expect({ afterFirst, closed: close.mock.calls.length }).toStrictEqual({
+      afterFirst: { titles: ["Mail", "Calendar", "Docs", "News"], closed: 0 },
+      closed: 1,
+    })
+  })
+
+  it("takes no symbol typed with Option, as the shortcut pressed again would type", async () => {
+    renderSwitcher()
+    await selectedTitle()
+
+    const typed = await fireEvent.keyDown(screen.getByRole("combobox", { name: "Search tabs" }), {
+      key: "ß",
+      altKey: true,
+    })
+
+    expect(typed).toBe(false)
   })
 })

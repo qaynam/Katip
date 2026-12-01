@@ -1,11 +1,11 @@
 /** The space between two tabs, across and down, in pixels. */
 export const GRID_GAP = 8
 
-/** The narrowest a tab is drawn. Past what fits at this width, the oldest tabs are left out. */
-export const MIN_TAB_WIDTH = 200
-
-/** The widest a tab is drawn, however few there are. */
-export const MAX_TAB_WIDTH = 320
+/**
+ * How wide a tab is drawn, whatever the number of tabs: a few aren't drawn larger, nor many
+ * smaller. Five columns of four rows fit the switcher's window at its largest.
+ */
+export const TAB_WIDTH = 208
 
 /** How much narrower a tab's picture is than the tab: none, the picture reaching its edges. */
 export const TAB_SIDE_PADDING = 0
@@ -15,7 +15,10 @@ export const TAB_CAPTION_HEIGHT = 54
 
 // As wide to tall as most pages show in a window: wider, more of a page would be cut from its
 // sides; taller, from its bottom
-const PICTURE_HEIGHT_PER_WIDTH = 9 / 16
+const PICTURE_HEIGHT = Math.floor((TAB_WIDTH - TAB_SIDE_PADDING * 2) * (9 / 16))
+
+/** How tall a tab is drawn, picture and caption. */
+export const TAB_HEIGHT = PICTURE_HEIGHT + TAB_CAPTION_HEIGHT
 
 export interface GridLayout {
   readonly columns: number
@@ -27,75 +30,28 @@ export interface GridLayout {
   readonly shown: number
 }
 
-/** How tall a tab of `width` is laid out, picture and caption. */
-export const tabHeightOf = (width: number) =>
-  Math.floor((width - TAB_SIDE_PADDING * 2) * PICTURE_HEIGHT_PER_WIDTH) + TAB_CAPTION_HEIGHT
-
-const widthForHeight = (height: number) =>
-  (height - TAB_CAPTION_HEIGHT) / PICTURE_HEIGHT_PER_WIDTH + TAB_SIDE_PADDING * 2
-
 const spanOf = (count: number, size: number) => count * size + (count - 1) * GRID_GAP
+
+const fittingIn = (space: number, size: number) =>
+  Math.max(1, Math.floor((space + GRID_GAP) / (size + GRID_GAP)))
 
 /** How large the grid of `layout` is, its gaps in it; null while the space is unknown. */
 export const gridSizeOf = ({
   columns,
   tabWidth,
+  pictureHeight,
   shown,
 }: GridLayout): { readonly width: number; readonly height: number } | null =>
-  tabWidth === null
+  tabWidth === null || pictureHeight === null
     ? null
     : {
         width: spanOf(columns, tabWidth),
-        height: spanOf(Math.ceil(shown / columns), tabHeightOf(tabWidth)),
+        height: spanOf(Math.ceil(shown / columns), pictureHeight + TAB_CAPTION_HEIGHT),
       }
 
-interface Candidate extends GridLayout {
-  readonly tabWidth: number
-}
-
-const candidateOf = (
-  width: number,
-  height: number,
-  columns: number,
-  rows: number,
-  count: number,
-): Candidate | null => {
-  const rowHeight = (height - GRID_GAP * (rows - 1)) / rows
-  const tabWidth = Math.floor(
-    Math.min(
-      (width - GRID_GAP * (columns - 1)) / columns,
-      widthForHeight(rowHeight),
-      MAX_TAB_WIDTH,
-    ),
-  )
-  if (tabWidth < MIN_TAB_WIDTH) return null
-  return {
-    columns,
-    tabWidth,
-    pictureHeight: tabHeightOf(tabWidth) - TAB_CAPTION_HEIGHT,
-    shown: Math.min(count, columns * rows),
-  }
-}
-
-const emptyInLastRow = ({ columns, shown }: Candidate) =>
-  Math.ceil(shown / columns) * columns - shown
-
-// More tabs first; then larger ones; then a last row as full as can be, rather than a tab or two
-// on their own; then more columns. Not the space each leaves around it: the window shrinks to fit
-// whichever is chosen
-const isBetter = (candidate: Candidate, than: Candidate) => {
-  if (candidate.shown !== than.shown) return candidate.shown > than.shown
-  if (candidate.tabWidth !== than.tabWidth) return candidate.tabWidth > than.tabWidth
-  if (emptyInLastRow(candidate) !== emptyInLastRow(than)) {
-    return emptyInLastRow(candidate) < emptyInLastRow(than)
-  }
-  return candidate.columns > than.columns
-}
-
 /**
- * Lays `count` tabs out in a grid no larger than `width` by `height`, tabs no narrower than
- * {@link MIN_TAB_WIDTH} nor wider than {@link MAX_TAB_WIDTH}: in the columns and rows that show
- * the most of them, and of those, that let them be largest.
+ * Lays `count` tabs of {@link TAB_WIDTH} out in a grid no larger than `width` by `height`, in rows
+ * as even as can be. When they don't all fit, as many of the most recent as do are shown.
  */
 export const fitGrid = (width: number, height: number, count: number): GridLayout => {
   if (width <= 0 || height <= 0) {
@@ -106,29 +62,14 @@ export const fitGrid = (width: number, height: number, count: number): GridLayou
       shown: count,
     }
   }
-  const mostColumns = Math.floor((width + GRID_GAP) / (MIN_TAB_WIDTH + GRID_GAP))
-  const mostRows = Math.floor((height + GRID_GAP) / (tabHeightOf(MIN_TAB_WIDTH) + GRID_GAP))
-  let best: Candidate | null = null
-  for (let columns = 1; columns <= Math.min(mostColumns, count); columns++) {
-    // Never more rows than the tabs fill, so none is left empty
-    for (let rows = 1; rows <= Math.min(mostRows, Math.ceil(count / columns)); rows++) {
-      const candidate = candidateOf(width, height, columns, rows, count)
-      if (candidate !== null && (best === null || isBetter(candidate, best))) best = candidate
-    }
-  }
-  if (best === null) {
-    // Only a space too small for one tab at its narrowest, which the switcher's window never is
-    return {
-      columns: 1,
-      tabWidth: MIN_TAB_WIDTH,
-      pictureHeight: tabHeightOf(MIN_TAB_WIDTH) - TAB_CAPTION_HEIGHT,
-      shown: Math.min(count, 1),
-    }
-  }
+  const mostColumns = fittingIn(width, TAB_WIDTH)
+  const shown = Math.min(count, mostColumns * fittingIn(height, TAB_HEIGHT))
+  // Not every row filled before the next: seven tabs in rows of five would leave two on their own
+  const rows = Math.max(1, Math.ceil(shown / mostColumns))
   return {
-    columns: best.columns,
-    tabWidth: best.tabWidth,
-    pictureHeight: best.pictureHeight,
-    shown: best.shown,
+    columns: Math.max(1, Math.ceil(shown / rows)),
+    tabWidth: TAB_WIDTH,
+    pictureHeight: PICTURE_HEIGHT,
+    shown,
   }
 }

@@ -20,6 +20,7 @@ export interface OnboardingShortcut {
     | "options.commands.openSidePanel"
     | "options.commands.openSpotlight"
     | "options.commands.editCurrentUrl"
+    | "options.commands.openTabSwitcher"
     | "options.commands.copyUrl"
     | "options.commands.copyMarkdownLink"
   /** For a command that does nothing until it is turned on in the settings. */
@@ -29,8 +30,8 @@ export interface OnboardingShortcut {
 }
 
 /**
- * The commands Katip suggests keys for, which Chrome may have refused, and the one that edits the
- * address, which only a key people assign themselves reaches.
+ * The commands Katip suggests keys for, which Chrome may have refused, and the ones that edit the
+ * address and open the tab switcher, which only a key people assign themselves reaches.
  */
 export const ONBOARDING_SHORTCUTS: ReadonlyArray<OnboardingShortcut> = [
   { command: "_execute_action", label: "options.commands.openSidePanel" },
@@ -44,6 +45,7 @@ export const ONBOARDING_SHORTCUTS: ReadonlyArray<OnboardingShortcut> = [
     label: "options.commands.editCurrentUrl",
     browserKey: { mac: "Command+L", default: "Ctrl+L", hint: "onboarding.shortcuts.addressBarKey" },
   },
+  { command: "open-tab-switcher", label: "options.commands.openTabSwitcher" },
   { command: "copy-current-url", label: "options.commands.copyUrl", turnedOnBy: "copyUrl" },
   {
     command: "copy-current-url-as-markdown",

@@ -14,6 +14,8 @@
   } from "./connection"
   import { fitGrid, GRID_GAP, gridSizeOf } from "./logic/grid-layout"
   import type { ScreenRect } from "./logic/page-rect"
+  import { tabsMatching } from "./logic/tab-search"
+  import SearchGlyph from "../spotlight/components/SearchGlyph.svelte"
 
   interface Props {
     connection: TabSwitcherConnection
@@ -78,12 +80,18 @@
           tab.tabId === pictured?.tabId ? { ...tab, preview: pictured.image } : tab,
         ),
   )
-  // Laid out to fit without scrolling: the tabs that don't fit even small are the oldest, which the
-  // Command Palette finds better
+  // What's typed while the switcher is open, which narrows the tabs down to those it matches
+  let query = $state("")
+  let queryInput = $state<HTMLInputElement>()
+  const matchingTabs = $derived(tabsMatching(allTabs, query))
+  // Laid out to fit without scrolling: the tabs that don't fit are the oldest, which typing finds
   const layout = $derived(
-    fitGrid(space.width - GRID_PADDING * 2, space.height - GRID_PADDING * 2, allTabs.length),
+    fitGrid(space.width - GRID_PADDING * 2, space.height - GRID_PADDING * 2, matchingTabs.length),
   )
-  const tabs = $derived(allTabs.slice(0, layout.shown))
+  const tabs = $derived(matchingTabs.slice(0, layout.shown))
+  // The tab left from leads, so the one to go back to is the next; of the tabs a search finds, the
+  // first
+  const firstSelected = () => (query === "" && allTabs.length > 1 ? 1 : 0)
   // Where the page the switcher was opened over shows on the screen: null where that can't be
   // told, undefined until it's known
   let callerPage = $state<ScreenRect | null | undefined>(undefined)
@@ -165,6 +173,14 @@
   }
 
   const onkeydown = (event: KeyboardEvent) => {
+    // While an input method is composing, Enter and the arrow keys confirm text and pick candidates
+    if (event.isComposing) return
+    // Not typed into the search: Option and a letter type a symbol on macOS, as the shortcut
+    // pressed again would if Chrome let it through
+    if (event.altKey && !event.ctrlKey && !event.metaKey && event.key.length === 1) {
+      event.preventDefault()
+      return
+    }
     const step = (() => {
       switch (event.key) {
         case "Tab":
@@ -189,7 +205,11 @@
       void choose(selectedIndex)
     } else if (event.key === "Escape") {
       event.preventDefault()
-      close()
+      if (query === "") close()
+      else {
+        query = ""
+        selectedIndex = firstSelected()
+      }
     }
   }
 
@@ -223,6 +243,9 @@
   }
 
   onMount(() => {
+    // Hidden until something is typed, the search has the focus from the start so the first key
+    // typed goes into it
+    queryInput?.focus()
     connection.onAdvance(() => select(selectedIndex + 1))
     connection.onPictured((picture) => {
       pictured = picture
@@ -233,8 +256,7 @@
     }, ANSWER_SOON_MS)
     void connection.tabs.then((answer) => {
       shown = answer ?? "unreachable"
-      // The tab left from leads, so the one to go back to is the next
-      selectedIndex = answer !== null && answer.tabs.length > 1 ? 1 : 0
+      selectedIndex = firstSelected()
       const leftFrom = answer?.tabs[0]
       if (leftFrom === undefined) callerPage = null
       else {
@@ -287,6 +309,36 @@
       {/if}
     </div>
   {/if}
+  <!-- Always there, so typing narrows the tabs down without moving them: a field showing up as
+       typing starts would push the grid down -->
+  <header class="bar">
+    <div class="search-field">
+      <SearchGlyph size={15} />
+      <input
+        bind:this={queryInput}
+        bind:value={query}
+        class="query"
+        type="text"
+        role="combobox"
+        placeholder={t("switcher.search.label")}
+        aria-label={t("switcher.search.label")}
+        aria-controls={GRID_ID}
+        aria-expanded="true"
+        aria-activedescendant={tabs.length > 0 ? optionId(selectedIndex) : undefined}
+        autocomplete="off"
+        spellcheck="false"
+        oninput={() => {
+          selectedIndex = firstSelected()
+        }}
+      />
+    </div>
+    {#if typeof shown !== "string" && !shown.picturesEveryPage}
+      <span class="offer-detail">{t("switcher.pictures.detail")}</span>
+      <button type="button" class="offer-button" onclick={() => void askForPictures()}>
+        {t("switcher.pictures.allow")}
+      </button>
+    {/if}
+  </header>
   <div class="space" {@attach measure}>
     {#if shown === "loading"}
       {#if isAnswerLate}
@@ -295,7 +347,9 @@
     {:else if shown === "unreachable"}
       <p class="status">{t("switcher.unreachable")}</p>
     {:else if tabs.length === 0}
-      <p class="status">{t("switcher.empty")}</p>
+      <p class="status">
+        {query === "" ? t("switcher.empty") : t("switcher.search.noMatches")}
+      </p>
     {:else}
       <div
         id={GRID_ID}
@@ -344,14 +398,6 @@
       </div>
     {/if}
   </div>
-  {#if typeof shown !== "string" && !shown.picturesEveryPage}
-    <footer class="offer">
-      <span class="offer-detail">{t("switcher.pictures.detail")}</span>
-      <button type="button" class="offer-button" onclick={() => void askForPictures()}>
-        {t("switcher.pictures.allow")}
-      </button>
-    </footer>
-  {/if}
 </div>
 
 <style>
@@ -436,18 +482,58 @@
     }
   }
 
-  /* The grid is centered in what's left of the window, so a few tabs sit in its middle */
+  /* The grid sits at the top left of what's left of the window, which shrinks to it as it opens:
+     narrowed down by typing, the tabs left close up there rather than move to the middle */
   .space {
     flex: 1;
     display: grid;
-    place-items: center;
+    place-items: start;
     min-height: 0;
     overflow: hidden;
+  }
+
+  .bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px 16px 0;
+    color: var(--tab-muted);
+    font-size: 12px;
+  }
+
+  .search-field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 0 12px;
+    border-radius: 12px;
+  }
+
+  .query {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+  }
+
+  .query::placeholder {
+    color: var(--tab-muted);
   }
 
   /* Each tab and note stands on a surface of its own, more of the Space's colors than the page
      behind, so it stands out from it without glaring over a page much darker or lighter */
   .status,
+  .search-field,
   .tab {
     position: relative;
     isolation: isolate;
@@ -456,6 +542,7 @@
 
   /* Not color-mix(): a theme of several colors is a gradient */
   .status::before,
+  .search-field::before,
   .tab::before {
     content: "";
     position: absolute;
@@ -559,21 +646,7 @@
     font-size: 12px;
   }
 
-  /* Shown only until every page may be pictured, so most of the time nothing sits below the tabs */
-  .offer {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-    min-width: 0;
-    padding: 12px 20px;
-    border-top: 1px solid var(--divider);
-    background: var(--background);
-    color: var(--text-muted);
-    font-size: 12px;
-  }
-
+  /* Shown only until every page may be pictured */
   .offer-detail {
     overflow: hidden;
     white-space: nowrap;
