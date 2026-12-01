@@ -6,7 +6,7 @@ import {
   SpotlightServerMessage,
   type SpotlightTarget,
 } from "#protocol"
-import type { SearchResponse, SpotlightConnection } from "./spotlight-connection"
+import type { SearchResponse, SpotlightConnection, SpotlightPicture } from "./spotlight-connection"
 
 /** The part of chrome.runtime.Port the connection uses. */
 export interface SpotlightPort {
@@ -48,6 +48,8 @@ export const createSpotlightPortConnection = (
   options: SpotlightPortConnectionOptions,
 ): SpotlightPortConnection => {
   const pending = new Map<RequestId, Settle>()
+  const pictureListeners: Array<(picture: SpotlightPicture) => void> = []
+  let pictured: SpotlightPicture | null = null
   let port: SpotlightPort | null = null
   let nextRequestId = 1
 
@@ -73,6 +75,11 @@ export const createSpotlightPortConnection = (
     opened.onMessage.addListener((raw) => {
       const decoded = decodeServerMessage(raw)
       if (decoded._tag === "None") return
+      if (decoded.value._tag === "Pictured") {
+        pictured = { tabId: decoded.value.tabId, image: decoded.value.image }
+        for (const listener of pictureListeners) listener(pictured)
+        return
+      }
       const settle = pending.get(decoded.value.requestId)
       pending.delete(decoded.value.requestId)
       settle?.(decoded.value)
@@ -142,6 +149,10 @@ export const createSpotlightPortConnection = (
       return reply?._tag === "SearchResults"
         ? ({ results: reply.results, spaceTheme: reply.spaceTheme } satisfies SearchResponse)
         : null
+    },
+    onPictured: (listener) => {
+      pictureListeners.push(listener)
+      if (pictured !== null) listener(pictured)
     },
     // No time limit: opening can queue behind other work in the background, and a limit would
     // report a failure for something that did open

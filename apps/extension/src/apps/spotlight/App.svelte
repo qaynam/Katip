@@ -7,6 +7,7 @@
     type SpotlightSize,
   } from "#modules/spotlight"
   import type { ColorScheme, SpaceTheme } from "#modules/theme"
+  import type { TabId } from "#platform/browser"
   import type { SpotlightMode, SpotlightResult } from "#protocol"
   import CommandGlyph from "./components/CommandGlyph.svelte"
   import ResultRow from "./components/ResultRow.svelte"
@@ -25,6 +26,7 @@
     searchTextIn,
   } from "./logic/result-display"
   import { selectionStepOf, stepSelection } from "./logic/selection"
+  import type { ScreenRect } from "../switcher/logic/page-rect"
   import { currentSystemScheme, watchSystemScheme } from "./state/system-scheme"
 
   interface Props {
@@ -55,6 +57,11 @@
      * of the active tab, for a Spotlight opened to edit it. Empty otherwise.
      */
     initialQuery?: string
+    /**
+     * Where the page of `tabId` shows on the screen, in the screen's coordinates; null when that
+     * can't be told.
+     */
+    pageRectOf?: (tabId: TabId) => Promise<ScreenRect | null>
   }
 
   const {
@@ -67,6 +74,7 @@
     openSidePanel,
     initialSpaceTheme = null,
     initialQuery = "",
+    pageRectOf = () => Promise.resolve(null),
   }: Props = $props()
   const t = $derived(translator.t)
 
@@ -93,6 +101,15 @@
   let notice = $state<string | null>(null)
   let input = $state<HTMLInputElement>()
   let list = $state<HTMLElement>()
+
+  // The page Spotlight was opened over, and where it shows on the screen
+  let backdrop = $state<{ image: string; page: ScreenRect | null } | null>(null)
+  // Where the window's page starts on the screen, below its title bar
+  const placeOfWindow = () => ({
+    left: window.screenX + (window.outerWidth - window.innerWidth) / 2,
+    top: window.screenY + window.outerHeight - window.innerHeight,
+  })
+  let place = $state(placeOfWindow())
 
   // Opened to edit the address, Spotlight fills in the rest of the top result's address after
   // what's typed, selected so that typing on replaces it, as the browser's address bar does
@@ -355,16 +372,24 @@
   })
 
   onMount(() => {
+    connection.onPictured((picture) => {
+      void pageRectOf(picture.tabId)
+        .catch(() => null)
+        .then((page) => {
+          backdrop = { image: picture.image, page }
+        })
+    })
     input?.focus()
     input?.select()
     void search(query, mode)
   })
 </script>
 
-<svelte:window {onkeydown} onblur={close} />
+<svelte:window {onkeydown} onblur={close} onresize={() => (place = placeOfWindow())} />
 
 <div
   class="spotlight"
+  class:shows-page={backdrop !== null}
   data-scheme={appearance.scheme}
   style:--search-height="{SPOTLIGHT_SEARCH_HEIGHT}px"
   style:--background={appearance.background}
@@ -373,6 +398,25 @@
   style:--accent={appearance.accent}
   style:--divider={appearance.divider}
 >
+  <!-- Extensions can't open a window that lets what's behind it show through, so the page it was
+       opened over is drawn instead, where it is behind the window, blurred as through frosted
+       glass. Where that can't be told, the page is spread over the whole window -->
+  {#if backdrop !== null}
+    <div class="backdrop" aria-hidden="true">
+      {#if backdrop.page === null}
+        <img class="spread" src={backdrop.image} alt="" />
+      {:else}
+        <img
+          src={backdrop.image}
+          alt=""
+          style:left="{backdrop.page.left - place.left}px"
+          style:top="{backdrop.page.top - place.top}px"
+          style:width="{backdrop.page.width}px"
+          style:height="{backdrop.page.height}px"
+        />
+      {/if}
+    </div>
+  {/if}
   <main class="panel">
     <div class="search">
       <span class="search-glyph"><SearchGlyph size={20} /></span>
@@ -505,6 +549,8 @@
     --icon-tile: color-mix(in srgb, var(--text) 8%, transparent);
 
     box-sizing: border-box;
+    position: relative;
+    isolation: isolate;
     height: 100vh;
     overflow: hidden;
     background: var(--background);
@@ -512,6 +558,59 @@
     font-size: 13px;
     line-height: 1.35;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Faded in slowly, the panel's glass thinning with it: the picture comes a moment after the
+     window opens, and swapped in at once, the Space's colors would flash to the page's */
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    animation: backdrop-in 700ms ease-out;
+  }
+
+  /* As blurred as behind the tab switcher's tabs: less, and a photo on the page would show
+     through as a muddy patch of color */
+  .backdrop img {
+    position: absolute;
+    filter: blur(28px) saturate(1.4);
+  }
+
+  /* Blurred, the picture fades out toward its edges, which scaled up fall outside the window */
+  .backdrop img.spread {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.15);
+  }
+
+  /* A little of the Space's colors only: the panel's glass over it keeps the results' text
+     readable, and more would leave the page barely showing through. Not color-mix(): a theme of
+     several colors is a gradient */
+  .backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--background);
+    opacity: 0.3;
+  }
+
+  @keyframes backdrop-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .backdrop {
+      animation: none;
+    }
+
+    .panel {
+      transition: none;
+    }
   }
 
   .spotlight[data-scheme="light"] {
@@ -522,6 +621,16 @@
   .spotlight[data-scheme="dark"] {
     color-scheme: dark;
     --glass-bg: rgb(30 30 36 / 0.62);
+  }
+
+  /* Thinner glass over the page: as thick as over the Space's colors alone, the blurred page
+     would show through as little more than one pale color */
+  .spotlight.shows-page[data-scheme="light"] {
+    --glass-bg: rgb(255 255 255 / 0.4);
+  }
+
+  .spotlight.shows-page[data-scheme="dark"] {
+    --glass-bg: rgb(30 30 36 / 0.4);
   }
 
   .spotlight :global(*),
@@ -536,6 +645,7 @@
     height: 100%;
     overflow: hidden;
     background: var(--glass-bg);
+    transition: background-color 700ms ease-out;
   }
 
   .search {

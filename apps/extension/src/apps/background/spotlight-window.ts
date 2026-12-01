@@ -5,8 +5,10 @@ import { type BrowserTab, Tabs, type WindowBounds, type WindowId, Windows } from
 import { KeyboardShortcuts } from "#platform/keyboard-shortcuts"
 import { callerWindowOfSpotlight, SPOTLIGHT_PAGE_PATH, spotlightPageUrl } from "#protocol"
 import { ExtensionInfo } from "./extension-info"
+import { SpotlightHub } from "./spotlight-hub"
 import { activeSpaceTheme } from "./spotlight-results"
 import { urlOf } from "./tab-admission"
+import { pictureShownTab, type TabPicture } from "./tab-switcher"
 
 // The title bar's height differs between systems, which only the page can measure. It sets the
 // height exactly once loaded; this keeps the window from opening visibly taller than that
@@ -50,6 +52,18 @@ export const openSpotlight = Effect.fn("openSpotlight")(function* (
   }
   const caller = yield* windows.get(callerWindowId)
   if (!Option.contains(caller.type, "normal")) return
+  // Pictured for Spotlight to draw behind its results: the page a shortcut was pressed on, which
+  // the shortcut lets Katip picture, or any page once Katip may picture every page
+  const [shown] = yield* (yield* Tabs).query({ windowId: callerWindowId, active: true })
+  if (shown !== undefined) {
+    const tabId = shown.id
+    yield* (yield* SpotlightHub).picture(
+      Effect.map(
+        pictureShownTab(shown),
+        Option.map((image): TabPicture => ({ tabId, image })),
+      ),
+    )
+  }
   const { spotlightSize, spotlightPosition, locale } = yield* (yield* SettingsRepository).get
   const boundsOver = (callerBounds: WindowBounds) => {
     const full = spotlightBoundsOver(callerBounds, spotlightSize, spotlightPosition)

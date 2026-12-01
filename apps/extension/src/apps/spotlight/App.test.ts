@@ -1104,3 +1104,42 @@ describe("editing an address", () => {
     expect((input as HTMLInputElement).value).toBe("local")
   })
 })
+
+describe("what's drawn behind the results", () => {
+  it("is the page Spotlight was opened over, where it is behind the window", async () => {
+    render(App, {
+      props: {
+        connection: createFakeConnection({
+          respond: () => [],
+          pictured: { tabId: TabId.make(1), image: "data:image/jpeg;base64,page" },
+        }),
+        faviconUrl: () => null,
+        close: vi.fn(),
+        translator: makeTranslator("en"),
+        size: "Normal",
+        setCollapsed: vi.fn(),
+        openSidePanel: vi.fn(),
+        pageRectOf: () => Promise.resolve({ left: -80, top: -40, width: 1400, height: 820 }),
+      },
+    })
+
+    const page = await waitFor(() => {
+      const image = document.querySelector<HTMLElement>(".backdrop img")
+      if (image === null) throw new Error("No backdrop yet")
+      return image
+    })
+    // jsdom puts the window at the screen's top left, with no title bar
+    expect([page.getAttribute("src"), page.style.left, page.style.top]).toStrictEqual([
+      "data:image/jpeg;base64,page",
+      "-80px",
+      "-40px",
+    ])
+  })
+
+  it("is the Space's color alone while the page isn't pictured", async () => {
+    renderSpotlight({ respond: () => [] })
+    await settle()
+
+    expect(document.querySelector(".backdrop")).toBeNull()
+  })
+})

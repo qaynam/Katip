@@ -5,6 +5,7 @@ import { SPOTLIGHT_LAYOUTS, SPOTLIGHT_SEARCH_HEIGHT } from "#modules/spotlight"
 import { SPOTLIGHT_PORT_NAME, spotlightOpeningOf, targetOf } from "#protocol"
 import App from "./App.svelte"
 import { createSpotlightPortConnection, type SpotlightPort } from "./connection/port-connection"
+import { pageRectOf } from "../switcher/page-on-screen"
 
 const openPort = (): SpotlightPort => {
   const port = chrome.runtime.connect({ name: SPOTLIGHT_PORT_NAME })
@@ -54,6 +55,7 @@ if (opening === null) {
       size,
       initialSpaceTheme: spaceTheme,
       initialQuery: address ?? "",
+      pageRectOf,
       setCollapsed: (collapsed: boolean) => {
         // What the window has beyond the page is its title bar, whose height differs by system
         const titleBar = window.outerHeight - window.innerHeight

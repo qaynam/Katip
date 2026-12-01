@@ -1,5 +1,9 @@
 import type { SpotlightMode, SpotlightOutcome, SpotlightResult } from "#protocol"
-import type { SearchResponse, SpotlightConnection } from "../connection/spotlight-connection"
+import type {
+  SearchResponse,
+  SpotlightConnection,
+  SpotlightPicture,
+} from "../connection/spotlight-connection"
 
 export interface RecordedSearch {
   readonly query: string
@@ -29,6 +33,8 @@ export interface FakeConnectionOptions {
    */
   readonly respond?: (query: string, mode: SpotlightMode) => ReadonlyArray<SpotlightResult>
   readonly outcome?: SpotlightOutcome
+  /** The page Spotlight was opened over, as pictured. None by default. */
+  readonly pictured?: SpotlightPicture
 }
 
 /** Stands in for the background, letting a test decide what each response holds and when it comes. */
@@ -47,6 +53,9 @@ export const createFakeConnection = (options: FakeConnectionOptions = {}): FakeC
         return Promise.resolve({ results: respond(query, mode), spaceTheme: null })
       }
       return new Promise((resolve) => pending.push({ query, mode, resolve }))
+    },
+    onPictured: (listener) => {
+      if (options.pictured !== undefined) listener(options.pictured)
     },
     choose: (result) => {
       chosen.push(result)

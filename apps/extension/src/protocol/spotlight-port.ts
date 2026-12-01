@@ -218,5 +218,14 @@ export const SpotlightServerMessage = Schema.TaggedUnion({
     spaceTheme: Schema.NullOr(SpaceTheme),
   },
   ChoiceSettled: { requestId: RequestId, outcome: SpotlightOutcome },
+  /**
+   * The page Spotlight was opened over, pictured as it opened, which it draws blurred behind its
+   * results. Sent apart from the results once it's taken; never sent when it couldn't be.
+   */
+  Pictured: {
+    tabId: TabId,
+    /** A JPEG data URL. */
+    image: Schema.String,
+  },
 })
 export type SpotlightServerMessage = typeof SpotlightServerMessage.Type

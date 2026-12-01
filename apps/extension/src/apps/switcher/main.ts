@@ -4,7 +4,7 @@ import { resolveLocale, switcherCatalogs, translatorOf } from "#modules/i18n"
 import { TAB_SWITCHER_PORT_NAME, tabSwitcherOpeningOf } from "#protocol"
 import App from "./App.svelte"
 import { ANSWER_SOON_MS, connectTabSwitcher, type SwitcherPort } from "./connection"
-import { pageRectIn, type ScreenRect } from "./logic/page-rect"
+import { pageRectOf } from "./page-on-screen"
 
 const openPort = (): SwitcherPort => {
   const port = chrome.runtime.connect({ name: TAB_SWITCHER_PORT_NAME })
@@ -53,28 +53,6 @@ const shrinkWindow = async (by: { width: number; height: number }) => {
     })
     .catch(() => {})
   await resized
-}
-
-const pageRectOf = async (tabId: number): Promise<ScreenRect | null> => {
-  const tab = await chrome.tabs.get(tabId)
-  const callerWindow = await chrome.windows.get(tab.windowId)
-  const { left, top, width, height } = callerWindow
-  if (
-    tab.width === undefined ||
-    tab.height === undefined ||
-    left === undefined ||
-    top === undefined ||
-    width === undefined ||
-    height === undefined
-  ) {
-    return null
-  }
-  // Chrome tells which side the side panel is on from 140; before, it's on the right unless moved
-  const { side } =
-    typeof chrome.sidePanel.getLayout === "function"
-      ? await chrome.sidePanel.getLayout()
-      : { side: "right" as const }
-  return pageRectIn({ left, top, width, height }, { width: tab.width, height: tab.height }, side)
 }
 
 if (opening === null) {

@@ -1,4 +1,5 @@
 import type { SpaceTheme } from "#modules/theme"
+import type { TabId } from "#platform/browser"
 import type { SpotlightMode, SpotlightOutcome, SpotlightResult } from "#protocol"
 
 export interface SearchResponse {
@@ -20,4 +21,16 @@ export interface SpotlightConnection {
    * closed before the outcome, leaving unknown whether it opened.
    */
   readonly choose: (result: SpotlightResult) => Promise<SpotlightOutcome | null>
+  /**
+   * Calls `listener` with the page Spotlight was opened over once Katip has pictured it, at once if
+   * it already has. Never calls it when Katip couldn't picture it.
+   */
+  readonly onPictured: (listener: (picture: SpotlightPicture) => void) => void
+}
+
+/** A picture of the page of a tab, taken as Spotlight opened. */
+export interface SpotlightPicture {
+  readonly tabId: TabId
+  /** A JPEG data URL. */
+  readonly image: string
 }

@@ -114,7 +114,7 @@ const connectSpotlight = Effect.fnUntraced(function* (callerWindowId: WindowId) 
     yield* client.post(yield* encodeClientMessage(message(requestId)))
     while (true) {
       const reply = yield* Queue.take(inbox)
-      if (reply.requestId === requestId) return reply
+      if (reply._tag !== "Pictured" && reply.requestId === requestId) return reply
     }
   })
 
@@ -146,7 +146,15 @@ const connectSpotlight = Effect.fnUntraced(function* (callerWindowId: WindowId) 
           : Effect.die("not a choice answer"),
     )
 
-  return { search, choose }
+  // Read only when no question waits for its answer, which would skip the picture
+  const pictured = Effect.gen(function* () {
+    while (true) {
+      const message = yield* Queue.take(inbox)
+      if (message._tag === "Pictured") return message
+    }
+  })
+
+  return { search, choose, pictured }
 })
 
 const ofTag =
@@ -567,7 +575,7 @@ describe("Spotlight search", () => {
           yield* Latch.open(choiceMayFinish)
 
           const [first, second] = [yield* Queue.take(answers), yield* Queue.take(answers)]
-          expect(first.requestId).toBe(1)
+          expect(first._tag !== "Pictured" && first.requestId).toBe(1)
           expect(second._tag === "SearchResults" && second.requestId).toBe(4)
           expect(second._tag === "SearchResults" && openTabs(second.results)).toMatchObject([
             { title: "Design document" },
@@ -589,6 +597,27 @@ describe("Spotlight search", () => {
         const answered = [yield* spotlight.search("d"), yield* spotlight.search("de")]
 
         expect(answered.map(({ results }) => openTabs(results).length)).toStrictEqual([1, 1])
+      }),
+    ),
+  )
+})
+
+describe("what Spotlight draws behind its results", () => {
+  it.effect("is the page of the window it opened over, pictured as it opened", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const fake = yield* FakeBrowser
+        const { windowId, tabIds } = yield* fake.seedWindow({
+          tabs: [{ url: "https://a.example/", active: true }],
+        })
+        yield* openSpotlight(windowId)
+
+        const { tabId, image } = yield* (yield* connectSpotlight(windowId)).pictured
+
+        expect({ tabId, image }).toStrictEqual({
+          tabId: tabIds[0],
+          image: `data:image/jpeg;base64,window-${windowId}-capture-0`,
+        })
       }),
     ),
   )
