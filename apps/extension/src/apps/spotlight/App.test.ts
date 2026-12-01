@@ -967,3 +967,140 @@ describe("the display language", () => {
     )
   })
 })
+
+describe("editing an address", () => {
+  const renderEditingAddress = (options: FakeConnectionOptions = {}) => {
+    const connection = createFakeConnection(options)
+    render(App, {
+      props: {
+        connection,
+        faviconUrl: () => null,
+        close: vi.fn(),
+        translator: makeTranslator("en"),
+        size: "Normal",
+        setCollapsed: vi.fn(),
+        openSidePanel: vi.fn(),
+        initialQuery: "https://a.example/page",
+      },
+    })
+    return { connection, input: screen.getByRole<HTMLInputElement>("combobox") }
+  }
+
+  const contactPage: SpotlightResult = {
+    _tag: "History",
+    title: "Contact",
+    url: "http://localhost:2100/help/contact",
+    lastVisitedAt: Date.now(),
+  }
+
+  const respondWithContactPage = (query: string) => (query.startsWith("l") ? [contactPage] : [])
+
+  const claude: SpotlightResult = {
+    _tag: "History",
+    title: "Claude",
+    url: "https://claude.ai/",
+    lastVisitedAt: Date.now(),
+  }
+
+  const respondWithClaude = (query: string) => (query.startsWith("l") ? [contactPage, claude] : [])
+
+  // As the browser fires it for a key typed at the end of the field
+  const typeAtEnd = (input: HTMLElement, value: string) =>
+    fireEvent.input(input, { target: { value }, inputType: "insertText" })
+
+  const fieldOf = (input: HTMLInputElement) => ({
+    text: input.value,
+    selected: input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0),
+  })
+
+  it("fills in the rest of the top result's address after what's typed, selected", async () => {
+    const { input } = renderEditingAddress({ respond: respondWithContactPage })
+
+    await typeAtEnd(input, "local")
+    await settle()
+
+    expect(fieldOf(input)).toStrictEqual({
+      text: "localhost:2100/help/contact",
+      selected: "host:2100/help/contact",
+    })
+  })
+
+  it("keeps it filled in as what's typed follows it, before the answer comes", async () => {
+    const { connection, input } = renderEditingAddress()
+    await typeAtEnd(input, "local")
+    await connection.answer("local", [contactPage])
+    await settle()
+
+    await typeAtEnd(input, "localh")
+    await tick()
+
+    expect(fieldOf(input)).toStrictEqual({
+      text: "localhost:2100/help/contact",
+      selected: "ost:2100/help/contact",
+    })
+  })
+
+  it("doesn't fill it in again after what was filled in is deleted", async () => {
+    const { input } = renderEditingAddress({ respond: respondWithContactPage })
+    await typeAtEnd(input, "local")
+    await settle()
+
+    await fireEvent.input(input, { target: { value: "local" }, inputType: "deleteContentBackward" })
+    await settle()
+
+    expect(input.value).toBe("local")
+  })
+
+  it("searches for what's typed, and opens the top result with Enter", async () => {
+    const { connection, input } = renderEditingAddress({ respond: respondWithContactPage })
+    await typeAtEnd(input, "local")
+    await settle()
+
+    await fireEvent.keyDown(window, { key: "Enter" })
+    await settle()
+
+    expect({
+      searched: connection.searches.at(-1)?.query,
+      chosen: connection.chosen,
+    }).toStrictEqual({ searched: "local", chosen: [contactPage] })
+  })
+
+  it("shows the address of a result chosen with the arrow keys, the caret after it", async () => {
+    const { input } = renderEditingAddress({ respond: respondWithClaude })
+    await typeAtEnd(input, "local")
+    await settle()
+
+    await fireEvent.keyDown(window, { key: "ArrowDown" })
+    await tick()
+
+    expect({ ...fieldOf(input), caret: input.selectionStart }).toStrictEqual({
+      text: "https://claude.ai/",
+      selected: "",
+      caret: "https://claude.ai/".length,
+    })
+  })
+
+  it("fills in the rest of the top result's address again, selected, once back on it", async () => {
+    const { input } = renderEditingAddress({ respond: respondWithClaude })
+    await typeAtEnd(input, "local")
+    await settle()
+
+    await fireEvent.keyDown(window, { key: "ArrowDown" })
+    await fireEvent.keyDown(window, { key: "ArrowUp" })
+    await tick()
+
+    expect(fieldOf(input)).toStrictEqual({
+      text: "localhost:2100/help/contact",
+      selected: "host:2100/help/contact",
+    })
+  })
+
+  it("leaves the field as typed in Spotlight opened to search", async () => {
+    const { input } = renderSpotlight({ respond: respondWithContactPage })
+
+    await typeAtEnd(input, "local")
+    await settle()
+
+    expect((input as HTMLInputElement).value).toBe("local")
+  })
+})

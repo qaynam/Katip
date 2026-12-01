@@ -12,6 +12,7 @@
   import ResultRow from "./components/ResultRow.svelte"
   import SearchGlyph from "./components/SearchGlyph.svelte"
   import type { SearchResponse, SpotlightConnection } from "./connection/spotlight-connection"
+  import { addressCompletionOf, fieldTextOf } from "./logic/address-completion"
   import { spotlightAppearance } from "./logic/appearance"
   import type { FaviconResolver } from "./logic/favicon"
   import {
@@ -93,6 +94,25 @@
   let input = $state<HTMLInputElement>()
   let list = $state<HTMLElement>()
 
+  // Opened to edit the address, Spotlight fills in the rest of the top result's address after
+  // what's typed, selected so that typing on replaces it, as the browser's address bar does
+  // svelte-ignore state_referenced_locally
+  const completesAddress = initialQuery !== ""
+  // What the field shows after the query: never searched for, only opened with the top result
+  let completion = $state("")
+  // Whether the last change to the field typed at its end, the one change an address is filled in
+  // after: filled in after a deletion, what was deleted would come straight back
+  let typedAtEnd = false
+  // Whether the result selected was moved to with the arrow keys, rather than the pointer: only
+  // then does the field show it, as the browser's address bar shows a suggestion
+  let isSelectedWithKeys = $state(false)
+  // The rest of the top result's address shows only while the top result is the one selected
+  const shownText = $derived.by(() => {
+    if (selectedIndex === 0) return query + completion
+    if (!completesAddress || !isSelectedWithKeys) return query
+    return fieldTextOf(results[selectedIndex]) ?? query
+  })
+
   let systemScheme = $state<ColorScheme>(currentSystemScheme())
   $effect(() => watchSystemScheme((scheme) => (systemScheme = scheme)))
 
@@ -167,6 +187,7 @@
     respondedAt = Date.now()
     spaceTheme = response.spaceTheme
     selectedIndex = 0
+    isSelectedWithKeys = false
     hasLoaded = true
     const typedBang = /^!(\S+) $/.exec(text)?.[1]
     const [first] = response.results
@@ -188,6 +209,18 @@
       bangMode === null
         ? response.results
         : response.results.filter((result) => result._tag === "SiteSearch")
+    completion =
+      completesAddress && typedAtEnd && bangMode === null && searchMode === "All" && text === query
+        ? addressCompletionOf(text, results[0])
+        : ""
+  }
+
+  // The rest of the address becomes part of what's typed, as moving the caret into it implies
+  const acceptCompletion = () => {
+    query += completion
+    completion = ""
+    typedAtEnd = false
+    void searchTyped()
   }
 
   const searchTyped = () =>
@@ -263,10 +296,17 @@
     const step = selectionStepOf(event)
     if (step !== null) {
       event.preventDefault()
+      isSelectedWithKeys = true
       selectedIndex = stepSelection(selectedIndex, results.length, step)
       return
     }
     switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+      case "Home":
+      case "End":
+        if (completion !== "" && selectedIndex === 0) acceptCompletion()
+        return
       case "Tab":
         if (hasModifier(event)) return
         // Never left to the browser: it would move the focus out of the search field, where
@@ -291,7 +331,10 @@
         return
       case "Escape":
         event.preventDefault()
-        if (bangMode !== null) leaveBangMode(bangMode)
+        // Back to what was typed, as the browser's address bar goes back from a suggestion
+        if (shownText !== query + completion) selectedIndex = 0
+        else if (completion !== "") completion = ""
+        else if (bangMode !== null) leaveBangMode(bangMode)
         else if (mode !== "All") switchMode("All")
         else close()
         return
@@ -301,6 +344,14 @@
   $effect(() => {
     void results
     list?.querySelector(`#${optionId(selectedIndex)}`)?.scrollIntoView({ block: "nearest" })
+  })
+
+  $effect(() => {
+    if (input === undefined || completion === "" || selectedIndex !== 0) return
+    // Set here too: typed on along the rest of the address, the field's text is the same as it was,
+    // and the value bound to it isn't set again over what was just typed
+    input.value = query + completion
+    input.setSelectionRange(query.length, query.length + completion.length)
   })
 
   onMount(() => {
@@ -352,9 +403,26 @@
         placeholder={fieldText.placeholder}
         autocomplete="off"
         spellcheck="false"
-        value={query}
+        value={shownText}
         oninput={(event) => {
-          query = event.currentTarget.value
+          const typed = event.currentTarget.value
+          typedAtEnd =
+            event instanceof InputEvent &&
+            event.inputType === "insertText" &&
+            event.currentTarget.selectionStart === typed.length
+          // Typed on along the rest of the address, it stays filled in without waiting for the
+          // answer, as the browser's address bar keeps it
+          const shownCompletion = selectedIndex === 0 ? completion : ""
+          const filled = query + shownCompletion
+          completion =
+            typedAtEnd &&
+            shownCompletion !== "" &&
+            filled.toLowerCase().startsWith(typed.toLowerCase())
+              ? filled.slice(typed.length)
+              : ""
+          // What's typed over a result's address edits the address
+          isSelectedWithKeys = false
+          query = typed
           // A ! starts a bang, though not in history mode, which searches no site: what was found
           // for the text before it would flash by until the answer comes, so only what bangs found
           // stays up meanwhile
@@ -399,7 +467,10 @@
                 showsKind={mode === "All"}
                 {faviconUrl}
                 onchoose={() => choose(result)}
-                onpoint={() => (selectedIndex = index)}
+                onpoint={() => {
+                  selectedIndex = index
+                  isSelectedWithKeys = false
+                }}
               />
             {/each}
           </div>
