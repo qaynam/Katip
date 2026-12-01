@@ -336,6 +336,23 @@ describe("with an input", () => {
   })
 
   describe("open-URL and web search entries", () => {
+    it("come first when nothing holds the input as typed, only with a typo forgiven", () => {
+      expect([
+        actionsOf(search("chatgtp", [candidate("ChatGPT")])),
+        actionsOf(search("example.org/docs", [candidate("Example docs")])),
+      ]).toStrictEqual([
+        ["search chatgtp", "ChatGPT"],
+        ["open https://example.org/docs", "search example.org/docs"],
+      ])
+    })
+
+    it("come after the candidates when one holds the input as typed", () => {
+      expect(actionsOf(search("chat", [candidate("ChatGPT")]))).toStrictEqual([
+        "ChatGPT",
+        "search chat",
+      ])
+    })
+
     it("ends with an entry that searches the web for the input itself", () => {
       const entries = search("  katip extension  ", [candidate("Katip extension design")])
 

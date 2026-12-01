@@ -152,6 +152,18 @@ const matchScore = (
   )
 }
 
+// Whether `candidate` holds every term as typed, in a title or the URL, rather than only with a
+// typo forgiven
+const holdsAsTyped = (candidate: SearchCandidate, terms: ReadonlyArray<string>): boolean => {
+  const titles = [candidate.title, ...(candidate.keywords ?? [])].map(searchableTitle)
+  const url = searchableUrl(candidate.url)
+  return terms.every(
+    (term) =>
+      titles.some((title) => Option.isSome(matchStrength(title, term))) ||
+      Option.isSome(urlMatchStrength(url, term)),
+  )
+}
+
 const byRecentUse = Order.flip(
   Order.mapInput(
     Option.makeOrder(Order.Number),
@@ -242,7 +254,9 @@ const searchSingleKind = <C extends SearchCandidate>(
  * With an input, lists the candidates whose title or URL contains every term, strongest match
  * first, and ends with an entry that searches the web for the input. When the input looks like a
  * URL, an entry that opens it is added too: first when the input spells out the scheme, otherwise
- * right after the candidates.
+ * right after the candidates. When no candidate holds the input as typed, only with a typo
+ * forgiven, the entries that open it or search for it come first instead, as in the browser's
+ * address bar: what was typed is then more likely meant to be searched for.
  *
  * In `Actions`, returns only the action candidates: all of them in the given order for an empty
  * input, otherwise the matching ones, strongest match first. `History` does the same with the
@@ -260,20 +274,25 @@ export const searchSpotlight = <C extends SearchCandidate>(
     return asEntries(suggestionsWithoutQuery(candidates, options.limit), options.limit)
   }
 
-  const matches = asEntries(
-    rankMatches(candidates, terms, searchPhrase(input), options.now),
+  const ranked = rankMatches(candidates, terms, searchPhrase(input), options.now).slice(
+    0,
     options.limit,
   )
+  const matches = asEntries(ranked, options.limit)
   const openUrl = Option.map(urlFromInput(input), ({ url, hasScheme }) => ({
     hasScheme,
     entry: { _tag: "OpenUrl", url } as const,
   }))
+  const searchWeb = { _tag: "SearchWeb", query: input.trim() } as const
+  if (!ranked.some((candidate) => holdsAsTyped(candidate, terms))) {
+    return [...Option.toArray(openUrl).map(({ entry }) => entry), searchWeb, ...matches]
+  }
   const openUrlFirst = Option.filter(openUrl, ({ hasScheme }) => hasScheme)
   const openUrlLast = Option.filter(openUrl, ({ hasScheme }) => !hasScheme)
   return [
     ...Option.toArray(openUrlFirst).map(({ entry }) => entry),
     ...matches,
     ...Option.toArray(openUrlLast).map(({ entry }) => entry),
-    { _tag: "SearchWeb", query: input.trim() },
+    searchWeb,
   ]
 }
