@@ -19,6 +19,7 @@ import { SettingsRepository } from "#modules/settings"
 import { SiteCommands } from "#modules/site-commands"
 import { SoundSettings } from "#modules/sound"
 import { desiredGroupsFor, TabGroupSync } from "#modules/tab-group-sync"
+import { rememberUpdate } from "#modules/updates"
 import { takeSnapshot } from "#modules/workspace"
 import { Array, Order } from "effect"
 import { BrowserEvents, Tabs, type BrowserEvent, type BrowserTab } from "#platform/browser"
@@ -115,6 +116,17 @@ const logFailure =
   (label: string) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.asVoid(effect).pipe(Effect.catchCause((cause) => Effect.logError(label, cause)))
+
+// Not for Chrome reinstalling the version already there, as it does when the extension is
+// reloaded during development
+const rememberUpdateFrom = (previousVersion: Option.Option<string>) =>
+  logFailure("Couldn't remember the update to tell about")(
+    Effect.gen(function* () {
+      const { version } = yield* ExtensionInfo
+      if (Option.contains(previousVersion, version)) return
+      yield* rememberUpdate(version)
+    }),
+  )
 
 const WINDOW_CLOSING_QUIET_MS = 5_000
 
@@ -265,9 +277,14 @@ export const program = Effect.gen(function* () {
       Match.tag("NotificationClicked", ({ notificationId }) =>
         serialize(openNotifiedItem(notificationId)),
       ),
-      // Not on updates: people who already use Katip have set it up
-      Match.tag("RuntimeInstalled", ({ reason }) =>
-        reason === "install" ? openOnboarding : Effect.void,
+      // Not the onboarding on updates: people who already use Katip have set it up. The side panel
+      // tells about the update instead
+      Match.tag("RuntimeInstalled", ({ reason, previousVersion }) =>
+        reason === "install"
+          ? openOnboarding
+          : reason === "update"
+            ? rememberUpdateFrom(previousVersion)
+            : Effect.void,
       ),
       Match.orElse((other) =>
         isBookmarkEvent(other) ? reconcileBookmarks : serialize(handleBrowserEvent(other)),

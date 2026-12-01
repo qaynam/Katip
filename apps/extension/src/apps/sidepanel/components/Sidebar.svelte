@@ -24,7 +24,6 @@
   import { untrack } from "svelte"
   import type { Translator } from "#modules/i18n"
   import type { SpaceId } from "#modules/space"
-  import type { Release } from "#modules/updates"
   import type { CommandOutcome, SidebarCommand, SidebarView, SpaceView } from "#protocol"
   import type { Downloads } from "../connection/downloads"
   import type { OriginAccess } from "../connection/origin-access"
@@ -76,6 +75,7 @@
   import ThemedSurface from "./ThemedSurface.svelte"
   import Toasts from "./Toasts.svelte"
   import Tooltip from "./Tooltip.svelte"
+  import type { UpdateNews } from "../logic/update-news"
   import UpdateCard from "./UpdateCard.svelte"
 
   interface Props {
@@ -92,7 +92,7 @@
     scrollPositions: ScrollPositions
     sidePanel: SidePanel
     /** A newer release to tell about, or null for none. */
-    updateNotice: Release | null
+    updateNews: UpdateNews | null
     onDismissUpdate: () => void
     onReload: () => void
   }
@@ -110,7 +110,7 @@
     faviconUrl,
     scrollPositions,
     sidePanel,
-    updateNotice,
+    updateNews,
     onDismissUpdate,
     onReload,
   }: Props = $props()
@@ -371,12 +371,12 @@
           {#if view.canSplit && drag.source !== null && openTabOf(drag.source) !== null}
             <p class="page-drop-hint">{translator.t("sidepanel.split.pageDropHint")}</p>
           {/if}
-          {#if updateNotice !== null}
-            {@const release = updateNotice}
+          {#if updateNews !== null}
+            {@const news = updateNews}
             <UpdateCard
-              {release}
+              {news}
               onOpen={() => {
-                void run({ _tag: "OpenUrl", windowId: view.windowId, url: release.pageUrl })
+                void run({ _tag: "OpenUrl", windowId: view.windowId, url: news.pageUrl })
                 onDismissUpdate()
               }}
               onDismiss={onDismissUpdate}

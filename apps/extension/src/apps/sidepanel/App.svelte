@@ -9,7 +9,7 @@
     type TranslatorLoader,
   } from "#modules/i18n"
   import { neutralTheme } from "#modules/theme"
-  import type { Release } from "#modules/updates"
+  import { type Release, whatsNewPageOf } from "#modules/updates"
   import type { CommandOutcome, SidebarCommand, SidebarView } from "#protocol"
   import Sidebar from "./components/Sidebar.svelte"
   import ThemedSurface from "./components/ThemedSurface.svelte"
@@ -21,7 +21,12 @@
   import type { ScrollPositions } from "./connection/scroll-positions"
   import type { SidePanel } from "./connection/side-panel"
   import type { SidebarConnection, Undelivered } from "./connection/sidebar-connection"
+  import {
+    noUpdateAnnouncements,
+    type UpdateAnnouncements,
+  } from "./connection/update-announcements"
   import type { UpdateNotices } from "./connection/update-notices"
+  import type { ReleaseCounts, UpdateNews } from "./logic/update-news"
   import { noFaviconResolver, type FaviconResolver } from "./logic/favicon"
   import { findActiveSpace } from "./logic/view-queries"
   import { BodyPanelController } from "./state/body-panel.svelte"
@@ -48,6 +53,10 @@
     faviconUrl?: FaviconResolver
     scrollPositions: ScrollPositions
     updateNotices: UpdateNotices
+    /** The update Katip was last updated to, to tell about once. */
+    updateAnnouncements?: UpdateAnnouncements
+    /** How many changes the notes of the version running list of each kind. */
+    releaseCounts?: ReleaseCounts | null
     sidePanel: SidePanel
     onReload?: () => void
   }
@@ -64,6 +73,8 @@
     faviconUrl = noFaviconResolver,
     scrollPositions,
     updateNotices,
+    updateAnnouncements = noUpdateAnnouncements,
+    releaseCounts = null,
     sidePanel,
     onReload = () => location.reload(),
   }: Props = $props()
@@ -88,7 +99,31 @@
     void updateNotices.pending().then((release) => (updateNotice = release))
   })
 
+  let updatedTo = $state<string | null>(null)
+  $effect(() => {
+    void updateAnnouncements.pending().then((version) => (updatedTo = version))
+  })
+
+  // The update just installed first, then a later one to install by hand
+  const updateNews = $derived<UpdateNews | null>(
+    updatedTo !== null
+      ? {
+          _tag: "Updated",
+          version: updatedTo,
+          pageUrl: whatsNewPageOf(updatedTo),
+          counts: releaseCounts,
+        }
+      : updateNotice === null
+        ? null
+        : { _tag: "Available", version: updateNotice.version, pageUrl: updateNotice.pageUrl },
+  )
+
   const dismissUpdate = () => {
+    if (updatedTo !== null) {
+      updateAnnouncements.dismiss()
+      updatedTo = null
+      return
+    }
     if (updateNotice !== null) updateNotices.dismiss(updateNotice.version)
     updateNotice = null
   }
@@ -151,7 +186,7 @@
     {faviconUrl}
     {scrollPositions}
     {sidePanel}
-    {updateNotice}
+    {updateNews}
     onDismissUpdate={dismissUpdate}
     {onReload}
   />

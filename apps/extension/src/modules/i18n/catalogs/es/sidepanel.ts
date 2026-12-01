@@ -10,6 +10,11 @@ export const sidepanel: CatalogSection<"sidepanel"> = {
   "sidepanel.time.justNow": "Justo ahora",
   "sidepanel.toast.dismiss": "Descartar",
   "sidepanel.update.available": "Katip {version} ya está disponible",
+  "sidepanel.update.updated": "Katip se actualizó a la versión {version}",
+  "sidepanel.update.details": "Ver detalles",
+  "sidepanel.update.new": "Novedades",
+  "sidepanel.update.improved": "Mejoras",
+  "sidepanel.update.fixed": "Correcciones",
   "sidepanel.update.whatsNew": "Ver las novedades",
   "sidepanel.update.dismiss": "Descartar",
 

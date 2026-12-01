@@ -4,6 +4,7 @@ import { FakeBrowser, type TabSeed } from "#platform/browser-testing"
 import { themeOf } from "#modules/theme"
 import { ClipboardRecorder } from "#platform/clipboard"
 import { FakeScripting } from "#platform/scripting"
+import { untoldUpdate } from "#modules/updates"
 import { OperationTimeLimit } from "./program"
 import {
   Alarms,
@@ -1662,6 +1663,24 @@ describe("onboarding", () => {
           ),
         )
         expect(opened).toHaveLength(1)
+      }),
+    ),
+  )
+
+  it.live("is left for the side panel to tell about the version Katip is updated to", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const fake = yield* FakeBrowser
+        yield* fake.seedWindow({ tabs: [{ url: "https://a.example/" }] })
+        yield* startBackground
+
+        yield* fake.emit({
+          _tag: "RuntimeInstalled",
+          reason: "update",
+          previousVersion: Option.some("1.5.0"),
+        })
+
+        expect(yield* eventually(untoldUpdate)).toBe("0.0.0-test")
       }),
     ),
   )

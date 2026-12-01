@@ -8,6 +8,11 @@ export const sidepanel: CatalogSection<"sidepanel"> = {
   "sidepanel.time.justNow": "刚刚",
   "sidepanel.toast.dismiss": "关闭通知",
   "sidepanel.update.available": "Katip {version} 已发布",
+  "sidepanel.update.updated": "Katip 已更新到 {version}",
+  "sidepanel.update.details": "查看详情",
+  "sidepanel.update.new": "新功能",
+  "sidepanel.update.improved": "改进",
+  "sidepanel.update.fixed": "修复",
   "sidepanel.update.whatsNew": "查看新功能",
   "sidepanel.update.dismiss": "关闭",
 

@@ -8,6 +8,11 @@ export const sidepanel = {
   "sidepanel.time.justNow": "Just now",
   "sidepanel.toast.dismiss": "Dismiss",
   "sidepanel.update.available": "Katip {version} is available",
+  "sidepanel.update.updated": "Katip was updated to {version}",
+  "sidepanel.update.details": "See details",
+  "sidepanel.update.new": "New",
+  "sidepanel.update.improved": "Improved",
+  "sidepanel.update.fixed": "Fixed",
   "sidepanel.update.whatsNew": "See what’s new",
   "sidepanel.update.dismiss": "Dismiss",
 

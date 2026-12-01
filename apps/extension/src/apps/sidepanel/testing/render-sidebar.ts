@@ -20,6 +20,7 @@ import {
 import { createMemoryOriginAccess } from "../connection/memory-origin-access"
 import { createMemoryScrollPositions } from "../connection/memory-scroll-positions"
 import { createMemorySidePanel } from "../connection/memory-side-panel"
+import { createMemoryUpdateAnnouncements } from "../connection/memory-update-announcements"
 import { createMemoryUpdateNotices } from "../connection/memory-update-notices"
 import type { ScrollPositions } from "../connection/scroll-positions"
 import { bundledTranslators } from "./bundled-translators"
@@ -54,6 +55,14 @@ export const renderSidebar = async (
     readonly scrollPositions?: ScrollPositions
     /** The newer release the side panel is told about. None by default. */
     readonly updateNotice?: Release | null
+    /** The version Katip was just updated to, to tell about. None by default. */
+    readonly updatedTo?: string | null
+    /** How many changes the notes of the version running list of each kind. None by default. */
+    readonly releaseCounts?: {
+      readonly new: number
+      readonly improved: number
+      readonly fixed: number
+    } | null
     /** The browser's downloads, and how asking to read them goes. Granted when asked by default. */
     readonly downloads?: MemoryDownloadsOptions
     /** What tabs' pages know of the outputs. No access to any site by default. */
@@ -66,6 +75,8 @@ export const renderSidebar = async (
     browserLanguages = [],
     scrollPositions = createMemoryScrollPositions(),
     updateNotice = null,
+    updatedTo = null,
+    releaseCounts = null,
     downloads: downloadsOptions = {},
     pageOutputs: pageOutputsOptions = {},
     ...connectionOptions
@@ -79,6 +90,7 @@ export const renderSidebar = async (
   const pageOutputs = createMemoryPageOutputs(pageOutputsOptions)
   const localePreferences = createMemoryLocalePreferences(locale)
   const updateNotices = createMemoryUpdateNotices(updateNotice)
+  const updateAnnouncements = createMemoryUpdateAnnouncements(updatedTo)
   const sidePanel = createMemorySidePanel()
   const onReload = vi.fn()
   // The catalog of a language arrives a few promise turns after it is asked for. Not waited for
@@ -99,6 +111,8 @@ export const renderSidebar = async (
       ...bundledTranslators(browserLanguages),
       scrollPositions,
       updateNotices,
+      updateAnnouncements,
+      releaseCounts,
       sidePanel,
       onReload,
     },
@@ -111,6 +125,7 @@ export const renderSidebar = async (
     pageOutputs,
     downloads,
     updateNotices,
+    updateAnnouncements,
     sidePanel,
     onReload,
     /** Simulates changing the language setting while the panel stays open. */

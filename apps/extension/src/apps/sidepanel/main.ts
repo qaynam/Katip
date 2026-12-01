@@ -10,6 +10,7 @@ import { chromePageOutputs } from "./connection/page-outputs"
 import { createPortConnection, type SidebarPort } from "./connection/port-connection"
 import { makeSessionScrollPositions } from "./connection/scroll-positions"
 import { chromeSidePanel } from "./connection/side-panel"
+import { makeStoredUpdateAnnouncements } from "./connection/update-announcements"
 import { makeGitHubUpdateNotices, noUpdateNotices } from "./connection/update-notices"
 
 const openPort = (): SidebarPort => {
@@ -55,5 +56,7 @@ mount(App, {
     updateNotices: import.meta.env.KATIP_UPDATED_FROM_GITHUB
       ? makeGitHubUpdateNotices(chrome.runtime.getManifest().version)
       : noUpdateNotices,
+    updateAnnouncements: makeStoredUpdateAnnouncements(),
+    releaseCounts: import.meta.env.KATIP_RELEASE_COUNTS,
   },
 })

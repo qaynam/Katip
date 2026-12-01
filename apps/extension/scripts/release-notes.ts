@@ -18,3 +18,44 @@ export const releaseNotesOf = (changelog: string, version: string): string => {
   if (notes === "") throw new Error(`The "## ${version}" section of CHANGELOG.md is empty`)
   return notes
 }
+
+/** How many changes a version's notes list under each of New, Improved and Fixed. */
+export interface ReleaseCounts {
+  readonly new: number
+  readonly improved: number
+  readonly fixed: number
+}
+
+const KIND_HEADINGS: ReadonlyArray<readonly [RegExp, keyof ReleaseCounts]> = [
+  [/^### .*\bNew\b/, "new"],
+  [/^### .*\bImproved\b/, "improved"],
+  [/^### .*\bFixed\b/, "fixed"],
+]
+
+/**
+ * How many changes the English notes of `version` list under each kind: a change is a `####`
+ * heading, or a `- ` item in the notes of versions written as lists. Null when the changelog has
+ * no notes for `version`, as between releases.
+ */
+export const releaseCountsOf = (changelog: string, version: string): ReleaseCounts | null => {
+  let notes: string
+  try {
+    notes = releaseNotesOf(changelog, version)
+  } catch {
+    return null
+  }
+  const counts = { new: 0, improved: 0, fixed: 0 }
+  let inEnglish = false
+  let kind: keyof ReleaseCounts | null = null
+  for (const line of notes.split("\n")) {
+    if (line.startsWith("## ")) {
+      inEnglish = line === "## English"
+      kind = null
+    } else if (inEnglish && line.startsWith("### ")) {
+      kind = KIND_HEADINGS.find(([heading]) => heading.test(line))?.[1] ?? null
+    } else if (inEnglish && kind !== null && (line.startsWith("#### ") || line.startsWith("- "))) {
+      counts[kind] += 1
+    }
+  }
+  return counts
+}

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 import { defineConfig, type Plugin, runnerImport } from "vite"
 import type * as Manifest from "./src/apps/manifest"
 import type * as I18n from "./src/modules/i18n/index.ts"
+import { type ReleaseCounts, releaseCountsOf } from "./scripts/release-notes.ts"
 import { packageRootOf, thirdPartyNotices } from "./scripts/third-party-notices.ts"
 
 const fromRoot = (path: string) => fileURLToPath(new URL(path, import.meta.url))
@@ -130,6 +131,17 @@ const commitDate = (): string => {
   }
 }
 
+// How many changes the version being built brings, for the side panel to tell once Katip is
+// updated to it
+const releaseCounts = (): ReleaseCounts | null => {
+  const { version }: { version: string } = JSON.parse(readFileSync(packageJsonPath, "utf8"))
+  try {
+    return releaseCountsOf(readFileSync(fromRoot("../../CHANGELOG.md"), "utf8"), version)
+  } catch {
+    return null
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const buildMode: BuildMode =
     mode === "development" || mode === "chrome-web-store" ? mode : "production"
@@ -140,6 +152,7 @@ export default defineConfig(({ mode }) => {
       // Not for the store's package, even though GitHub has the same versions: a release's zip
       // would install beside the store's Katip as another one
       "import.meta.env.KATIP_UPDATED_FROM_GITHUB": JSON.stringify(buildMode !== "chrome-web-store"),
+      "import.meta.env.KATIP_RELEASE_COUNTS": JSON.stringify(releaseCounts()),
     },
     plugins: [
       svelte({ configFile: fromRoot("./svelte.config.js") }),

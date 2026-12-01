@@ -6,4 +6,13 @@ interface ImportMetaEnv {
    * ones. False in the Chrome Web Store's package, which the store updates.
    */
   readonly KATIP_UPDATED_FROM_GITHUB: boolean
+  /**
+   * How many changes the notes of the version built list under New, Improved and Fixed, from
+   * CHANGELOG.md. Null when it has no notes for the version.
+   */
+  readonly KATIP_RELEASE_COUNTS: {
+    readonly new: number
+    readonly improved: number
+    readonly fixed: number
+  } | null
 }

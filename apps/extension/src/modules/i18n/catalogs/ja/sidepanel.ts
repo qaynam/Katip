@@ -9,6 +9,11 @@ export const sidepanel: CatalogSection<"sidepanel"> = {
   "sidepanel.time.justNow": "たった今",
   "sidepanel.toast.dismiss": "通知を閉じる",
   "sidepanel.update.available": "Katip {version} が出ました",
+  "sidepanel.update.updated": "Katip {version} にアップデートされました",
+  "sidepanel.update.details": "詳しく見る",
+  "sidepanel.update.new": "新機能",
+  "sidepanel.update.improved": "改善",
+  "sidepanel.update.fixed": "修正",
   "sidepanel.update.whatsNew": "新しくなった点を見る",
   "sidepanel.update.dismiss": "閉じる",
 

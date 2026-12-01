@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
-import { releaseNotesOf } from "./release-notes.ts"
+import { releaseCountsOf, releaseNotesOf } from "./release-notes.ts"
 
 const changelog = `# Changelog
 
@@ -55,5 +55,59 @@ describe("the repository's CHANGELOG.md", () => {
     const { version }: { version: string } = JSON.parse(read("../package.json"))
 
     expect(releaseNotesOf(read("../../../CHANGELOG.md"), version)).not.toBe("")
+  })
+})
+
+describe("releaseCountsOf", () => {
+  const notes = `## 1.3.0 — 2026-12-01
+
+## English
+
+Switch tabs from pictures of their pages.
+
+### 🚀 New
+
+#### Tab switcher
+
+Body.
+
+#### Address completion
+
+Body.
+
+### 🐛 Fixed
+
+#### Space switching back
+
+Body.
+
+## 日本語
+
+### 🚀 新機能
+
+#### タブスイッチャー
+
+本文。
+
+## 1.2.0 — 2026-11-05
+
+## English
+
+### ✨ Improved
+
+- **Faster** — Body.
+- **Smaller** — Body.
+`
+
+  it("counts the changes under each kind in the English notes", () => {
+    expect(releaseCountsOf(notes, "1.3.0")).toStrictEqual({ new: 2, improved: 0, fixed: 1 })
+  })
+
+  it("counts the items of notes written as lists", () => {
+    expect(releaseCountsOf(notes, "1.2.0")).toStrictEqual({ new: 0, improved: 2, fixed: 0 })
+  })
+
+  it("is nothing for a version the changelog has no notes for", () => {
+    expect(releaseCountsOf(notes, "1.4.0")).toBeNull()
   })
 })
