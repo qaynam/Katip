@@ -8,6 +8,72 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 各言語の冒頭にそのバージョンの要約を 1 文で記載し、その下に変更内容を「新機能」「改善」「修正」に分類して、変更ごとに短い見出しを付けて説明します。1.14.0 までは、短い太字の見出しを付けた箇条書きで記載していました。
 
+## 1.16.0 — 2026-12-02
+
+## English
+
+Search the tab switcher by typing, see what each update brings from the sidebar, and see the page you’re on behind the Command Palette.
+
+### 🚀 New
+
+#### Search in the tab switcher
+
+Typing while the tab switcher is open narrows its tabs down to those whose title or address contains what you type.
+
+#### Update notice in the sidebar
+
+After Katip updates, a card at the bottom of the sidebar shows the new version and how many changes it brings, with a link to the notes.
+
+#### The page behind the Command Palette
+
+When opened with its shortcut, the Command Palette shows the page you opened it over, blurred behind its results.
+
+### ✨ Improved
+
+#### Tab switcher tabs at one size
+
+With only a few tabs open, the tab switcher displayed them larger than when many were open. It now displays them at the same size, no matter how many there are.
+
+#### Web search first for near misses
+
+When a tab or command was only a near match for what you typed, Enter opened it. The Command Palette now puts web search first in that case, so Enter searches for what you typed.
+
+#### Tab switcher in the welcome tour
+
+The shortcuts step of the welcome tour now lists the tab switcher, so you can assign a shortcut to it there.
+
+## 日本語
+
+タブスイッチャーで文字を打って絞り込めるようにし、アップデートの内容をサイドバーで知らせ、コマンドパレットの後ろに元のページが透けて見えるようにしました。
+
+### 🚀 新機能
+
+#### タブスイッチャーの検索
+
+タブスイッチャーを開いたまま文字を打つと、タイトルかアドレスにその文字を含むタブに絞り込めるようになりました。
+
+#### サイドバーでのアップデートのお知らせ
+
+Katip がアップデートされると、サイドバーの下に新しいバージョンと変更の数を示すカードが表示され、そこからリリースノートを開けるようになりました。
+
+#### コマンドパレットの背景
+
+ショートカットでコマンドパレットを開くと、開いたときのページがぼかされて結果の後ろに表示されるようになりました。
+
+### ✨ 改善
+
+#### タブスイッチャーのタブの大きさの統一
+
+開いているタブが少ないと、タブスイッチャーのタブが大きく表示されていました。今回の改善で、タブの数にかかわらず同じ大きさで表示されるようになりました。
+
+#### 打ち間違いに近い候補より Web 検索を優先
+
+入力した文字の打ち間違いに近いタブやコマンドしか見つからないとき、Enter キーでそれが開いていました。今回の改善で、その場合は Web 検索が先頭になり、Enter キーで入力した文字を検索できるようになりました。
+
+#### ようこそツアーへのタブスイッチャーの追加
+
+ようこそツアーのショートカットのステップに、タブスイッチャーが加わりました。そこでキーを割り当てられます。
+
 ## 1.15.0 — 2026-12-01
 
 ## English
