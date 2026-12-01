@@ -12,49 +12,31 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 ## English
 
-This version adds a tab switcher showing recent tabs as a grid of pictures and fills in addresses while you edit the current tab’s address in the Command Palette.
+Switch between recent tabs using previews of their pages, and get the rest of an address filled in as you edit the current tab’s address.
 
 ### 🚀 New
 
 #### Tab switcher
 
-A new keyboard command, "Open the tab switcher", opens a window over the current window showing your recent tabs from every window as a grid of pictures of their pages, the most recently used first. The tab you were on before the current one is selected. No key is assigned to it at first: assign one under Shortcuts in Katip’s settings, with "Edit in Chrome".
+Switch between your recent tabs by choosing from previews of their pages. Assign it a key under Shortcuts in the settings.
 
-Press the shortcut again, or Tab or the arrow keys, to move the selection. Press Enter or click a tab to switch to it. Esc closes the tab switcher. Letting go of the keys doesn’t switch.
+#### Address completion while editing an address
 
-Behind the tabs, the page under the tab switcher’s window shows through, blurred. When more tabs are open than fit in the window, the oldest are left out. Those can be found by searching in the Command Palette.
-
-The page you open the tab switcher from gets a picture each time. To get a picture of every tab, click "Picture Every Page" at the bottom of the tab switcher and allow access to all sites: each tab then gets a picture whenever it is shown. A tab that hasn’t been shown since shows its icon instead. Pictures are kept only in memory, never saved to disk, and are cleared when the browser restarts.
-
-#### Addresses filled in while you edit the current tab’s address
-
-When the Command Palette is opened with "Edit the current tab’s address", typing fills in the rest of the top result’s address after what you typed, selected, as the browser’s address bar does. For example, typing "local" fills in "host:2100/…" for a page at localhost:2100 you visited.
-
-Press Enter to open it. Typing on replaces the filled-in part, and Backspace removes it.
-
-Moving the selection with the arrow keys shows the selected result’s address in the field, and moving back to the top fills in the rest of its address again.
+When you edit the current tab’s address in the Command Palette, the rest of a matching address is filled in as you type, as in the browser’s address bar.
 
 ## 日本語
 
-最近使ったタブに切り替えるタブスイッチャーを追加し、「現在のタブのアドレスを編集」でアドレスの続きが補完されるようになりました。
+最近使ったタブを画像から選べるタブスイッチャーを追加し、アドレスの編集中にアドレスの続きを補完するようにしました。
 
 ### 🚀 新機能
 
 #### タブスイッチャー
 
-新しいキーボードコマンド「タブスイッチャーを開く」を追加しました。最初はキーが割り当てられていないため、Katip の設定の「ショートカット」で「Chrome で変更」から割り当てて使用します。
+最近使ったタブを、ページの画像の一覧から選んで切り替えられるようになりました。キーは設定の「ショートカット」で割り当てます。
 
-ショートカットを押すと今のウィンドウの上に窓が開き、すべてのウィンドウの最近使ったタブを、ページの画像のグリッドで最近使った順に表示します。今のタブの一つ前に使っていたタブが選ばれた状態で開きます。タブの後ろには、タブスイッチャーの窓の下にあるページがぼかして見えます。ウィンドウに収まらないほどタブがあるときは古いタブを表示しません。それらはコマンドパレットで検索すると見つかります。
+#### アドレス編集中の補完
 
-ショートカットをもう一度押すか、Tab キーか矢印キーで選択を動かします。Enter キーを押すか、タブをクリックすると、そのタブに切り替わります。Esc キーで閉じます。キーを離しても切り替わりません。
-
-タブスイッチャーを開いたときのページは、毎回画像になります。すべてのタブを画像にするには、タブスイッチャーの下にある「すべてのページを画像にする」を押して、すべてのサイトへのアクセスを許可します。そうすると、各タブは表示されるたびに画像になります。それ以降に表示されていないタブは、画像の代わりにアイコンを表示します。画像はメモリにだけ置き、ディスクには保存しません。ブラウザを再起動すると消えます。
-
-#### 現在のタブのアドレスを編集するときの補完
-
-「現在のタブのアドレスを編集」でコマンドパレットを開いたときに文字を打つと、ブラウザのアドレスバーと同じように、先頭の候補のアドレスの続きが、打った文字のあとに選択された状態で補われます。たとえば、以前開いた localhost:2100 のページがあれば、「local」と打つと「host:2100/…」が補われます。
-
-Enter キーでそのページを開きます。続けて打つと補われた部分が置き換わり、Backspace キーで補われた部分が消えます。矢印キーで選択を動かすと、入力欄にはそのアドレスが表示されます。先頭の候補に戻ると、またアドレスの続きが補われます。
+「現在のタブのアドレスを編集」で文字を打つと、ブラウザのアドレスバーと同じように、候補のアドレスの続きが補完されるようになりました。
 
 ## 1.14.2 — 2026-11-27
 
