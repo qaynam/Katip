@@ -485,7 +485,7 @@ describe("Spotlight search", () => {
         })
         yield* initialize
         const spotlight = yield* connectSpotlight(windowId)
-        yield* fake.failNext("bookmarks.search")
+        yield* fake.failNext("bookmarks.getTree")
 
         const { results } = yield* spotlight.search("design")
 
@@ -1549,7 +1549,7 @@ describe("Spotlight history results", () => {
     ),
   )
 
-  it.effect("with no input, doesn't read the browsing history", () =>
+  it.effect("with no input, reads the history of the last week, before anything is typed", () =>
     inBackground(
       Effect.gen(function* () {
         const windowId = yield* seedHistory
@@ -1557,8 +1557,65 @@ describe("Spotlight history results", () => {
         const spotlight = yield* connectSpotlight(windowId)
 
         yield* spotlight.search("")
+        for (let turn = 0; turn < 10; turn++) yield* Effect.yieldNow
 
-        expect(yield* (yield* FakeHistory).searches).toStrictEqual([])
+        expect(yield* (yield* FakeHistory).searches).toMatchObject([
+          { text: "", startTime: -7 * 24 * 60 * 60 * 1000 },
+        ])
+      }),
+    ),
+  )
+
+  it.effect("reads the pages visited in the last week once for all that is typed", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const windowId = yield* seedHistory
+        yield* (yield* FakePermissions).grantPermissions(["history"])
+        const spotlight = yield* connectSpotlight(windowId)
+
+        const found = [
+          yield* spotlight.search("k"),
+          yield* spotlight.search("ka"),
+          yield* spotlight.search("katip"),
+        ].map(({ results }) => histories(results).map(({ url }) => url))
+
+        expect([
+          found,
+          (yield* (yield* FakeHistory).searches).map(({ text }) => text),
+        ]).toStrictEqual([
+          [
+            ["https://katip.example/docs"],
+            ["https://katip.example/docs"],
+            ["https://katip.example/docs"],
+          ],
+          [""],
+        ])
+      }),
+    ),
+  )
+
+  it.effect("leaves out pages visited over a week ago, which history mode finds", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const windowId = yield* seedHistory
+        yield* (yield* FakePermissions).grantPermissions(["history"])
+        yield* TestClock.adjust("8 days")
+        const spotlight = yield* connectSpotlight(windowId)
+
+        const usual = yield* spotlight.search("katip docs")
+        const historyMode = yield* spotlight.search("katip docs", "History")
+
+        expect([histories(usual.results), histories(historyMode.results)]).toStrictEqual([
+          [],
+          [
+            {
+              _tag: "History",
+              title: "Katip docs",
+              url: "https://katip.example/docs",
+              lastVisitedAt: 200,
+            },
+          ],
+        ])
       }),
     ),
   )
@@ -1669,20 +1726,26 @@ describe("Spotlight history mode", () => {
     ),
   )
 
-  it.effect("reads the recently visited pages once for all that is typed in one Spotlight", () =>
-    inBackground(
-      Effect.gen(function* () {
-        const windowId = yield* seedHistory
-        const spotlight = yield* connectSpotlight(windowId)
+  it.effect(
+    "reads the history once for all that is typed in one Spotlight, searching it itself",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const windowId = yield* seedHistory
+          const spotlight = yield* connectSpotlight(windowId)
 
-        yield* spotlight.search("", "History")
-        yield* spotlight.search("k", "History")
-        yield* spotlight.search("ka", "History")
+          yield* spotlight.search("", "History")
+          yield* spotlight.search("k", "History")
+          yield* spotlight.search("ka", "History")
 
-        const searches = yield* (yield* FakeHistory).searches
-        expect(searches.filter(({ text }) => text === "").length).toBe(1)
-      }),
-    ),
+          const searches = yield* (yield* FakeHistory).searches
+          const read = searches.map(({ startTime, maxResults }) => `${startTime} ${maxResults}`)
+          expect([searches.every(({ text }) => text === ""), new Set(read).size]).toStrictEqual([
+            true,
+            read.length,
+          ])
+        }),
+      ),
   )
 
   it.effect("a Spotlight opened later finds the pages visited since the last one", () =>

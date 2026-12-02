@@ -7,7 +7,7 @@ import {
   type SpotlightTarget,
   SpotlightServerMessage,
 } from "#protocol"
-import { findSpotlightResults, readRecentHistory } from "./spotlight-results"
+import { findSpotlightResults, makeSpotlightSources, readAhead } from "./spotlight-results"
 import type { TabPicture } from "./tab-switcher"
 
 const decodeClientMessage = Schema.decodeUnknownEffect(SpotlightClientMessage)
@@ -89,11 +89,9 @@ export class SpotlightHub extends Context.Service<
         // Taken by the Spotlight that connects: one opened later without a picture of its own would
         // otherwise draw this one's page behind its results
         Effect.flatMap(Ref.getAndSet(toPicture, Option.none()), (pending) =>
-          // Read for each Spotlight opened rather than kept between them, which would leave out
-          // the pages visited since
           Effect.flatMap(
-            Effect.all([Effect.cached(readRecentHistory), Ref.make(0), Ref.make(pending)]),
-            ([recentHistory, searchesArrived, stillToPicture]) => {
+            Effect.all([makeSpotlightSources, Ref.make(0), Ref.make(pending), Ref.make(true)]),
+            ([sources, searchesArrived, stillToPicture, stillToReadAhead]) => {
               const pictureOnce = Effect.flatMap(
                 Ref.getAndSet(stillToPicture, Option.none()),
                 (picturing) =>
@@ -101,15 +99,27 @@ export class SpotlightHub extends Context.Service<
                     ? Effect.asVoid(Effect.forkChild(sendPicture(port, picturing.value)))
                     : Effect.void,
               )
+              // Not before the first answer, which it would hold up, nor once a key is typed, which
+              // would wait for it
+              const readAheadOnce = Effect.flatMap(
+                Ref.getAndSet(stillToReadAhead, false),
+                (still) =>
+                  still
+                    ? Effect.asVoid(
+                        Effect.forkChild(Effect.provideContext(readAhead(sources), searchContext)),
+                      )
+                    : Effect.void,
+              )
               const handle = (message: SpotlightClientMessage) =>
                 Match.valueTags(message, {
                   Search: ({ requestId, windowId, query, mode }) =>
-                    findSpotlightResults(windowId, query, mode, recentHistory).pipe(
+                    findSpotlightResults(windowId, query, mode, sources).pipe(
                       Effect.provideContext(searchContext),
                       Effect.flatMap(({ results, spaceTheme }) =>
                         reply(port, { _tag: "SearchResults", requestId, results, spaceTheme }),
                       ),
                       Effect.andThen(pictureOnce),
+                      Effect.andThen(readAheadOnce),
                     ),
                   Choose: ({ requestId, windowId, result, target }) =>
                     Effect.flatMap(choose(windowId, result, target), (outcome) =>

@@ -8,6 +8,52 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 各言語の冒頭にそのバージョンの要約を 1 文で記載し、その下に変更内容を「新機能」「改善」「修正」に分類して、変更ごとに短い見出しを付けて説明します。1.14.0 までは、短い太字の見出しを付けた箇条書きで記載していました。
 
+## Unreleased
+
+## English
+
+Command Palette search is now more than 10 times as fast as before, with results that update on every keystroke.
+
+### ✨ Improved
+
+#### Faster results as you type
+
+With a long browsing history, the Command Palette could take so long to search that results stayed the same until you stopped typing. With 60,000 pages in your history, each search now takes 3–10 ms instead of 130–155 ms, so results update with every letter you type.
+
+#### Full history search in 8–13 ms
+
+With Search History, you can now search your entire browsing history in 8–13 ms per keystroke, even with 60,000 pages in your history.
+
+#### History in regular search
+
+Regular search now shows only the pages you visited in the past week. To find older pages, use Search History.
+
+#### Partial matches for bookmarks and history
+
+You can now find bookmarks and pages in your history by typing any part of their title or address, just as you can with tabs.
+
+## 日本語
+
+コマンドパレットの検索がこれまでの 10 倍以上速くなり、キーを押すたびに結果が更新されるようになりました。
+
+### ✨ 改善
+
+#### 入力に追いつく検索結果
+
+閲覧履歴が多いと、コマンドパレットの検索に時間がかかり、入力を終えるまで結果が変わらないことがありました。履歴が 6 万件ある場合、キーを押すたびにかかる検索時間が 130〜155 ms から 3〜10 ms に短縮され、1 文字入力するごとに結果が更新されるようになりました。
+
+#### 8〜13 ms での全履歴検索
+
+「履歴を検索」では、閲覧履歴が 6 万件あっても、キー入力 1 回あたり 8〜13 ms ですべての履歴を検索できるようになりました。
+
+#### 通常の検索に出る履歴
+
+通常の検索に出る履歴は、直近 1 週間に開いたページだけになりました。それより前に開いたページは「履歴を検索」で探せます。
+
+#### ブックマークと履歴の部分一致検索
+
+ブックマークや履歴にあるページも、タブと同じように、タイトルやアドレスのどの部分を入力しても見つけられるようになりました。
+
 ## 1.16.1 — 2026-12-02
 
 ## English

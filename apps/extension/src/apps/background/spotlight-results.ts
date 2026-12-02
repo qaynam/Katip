@@ -34,9 +34,17 @@ import {
   SiteCommands,
 } from "#modules/site-commands"
 import type { Space, SpaceId } from "#modules/space"
-import { type SearchCandidate, searchSpotlight, type SpotlightEntry } from "#modules/spotlight"
+import {
+  type SearchCandidate,
+  searchableTitle,
+  searchableUrl,
+  searchSpotlight,
+  searchTerms,
+  type SpotlightEntry,
+} from "#modules/spotlight"
 import { activeSpaceOf, trackedTab, type Workspace } from "#modules/workspace"
 import {
+  type Bookmark,
   type BookmarkId,
   type BookmarkNode,
   Bookmarks,
@@ -62,6 +70,12 @@ const RESULT_LIMIT = 40
 const HISTORY_LIMIT = 50
 const HISTORY_MODE_LIMIT = 50
 const RECENT_HISTORY_SIZE = 3000
+// The pages the usual search offers from the history: those visited in the last week, as many as
+// matching them all stays quick while typing. History mode looks through the rest
+const WEEK = 7 * 24 * 60 * 60 * 1000
+const WEEK_HISTORY_SIZE = 10_000
+// Beyond any history Chrome keeps, which it does for three months
+const WHOLE_HISTORY_SIZE = 500_000
 const BANG_SUGGESTION_LIMIT = 5
 
 interface ResultCandidate extends SearchCandidate {
@@ -211,13 +225,39 @@ const spaceCandidate =
 // Bookmarklets are left out: opened in a new tab, they don't work
 const isOpenableUrl = (url: string) => !url.toLowerCase().startsWith("javascript:")
 
-const searchBookmarksFor = Effect.fnUntraced(function* (query: string) {
-  if (query.trim() === "") return []
-  return yield* (yield* Bookmarks).search(query)
+/** Something to find by the words typed, with its title and URL as they're matched. */
+interface Searchable<A> {
+  readonly item: A
+  readonly title: string
+  readonly url: string
+}
+
+const searchableOf = <A>(item: A, title: string, url: string): Searchable<A> => ({
+  item,
+  title: searchableTitle(title),
+  url: searchableUrl(url),
 })
 
-const searchBookmarks = (query: string) =>
-  searchBookmarksFor(query).pipe(
+/** The items whose title or URL holds every one of `terms`, in the order given. */
+const holding = <A>(
+  terms: ReadonlyArray<string>,
+  all: ReadonlyArray<Searchable<A>>,
+): ReadonlyArray<A> =>
+  all.flatMap(({ item, title, url }) =>
+    terms.every((term) => title.includes(term) || url.includes(term)) ? [item] : [],
+  )
+
+const bookmarksUnder = (node: BookmarkNode): ReadonlyArray<Bookmark> =>
+  node._tag === "Bookmark"
+    ? [node]
+    : Option.getOrElse(node.children, () => []).flatMap(bookmarksUnder)
+
+const searchBookmarks = (query: string, sources: SpotlightSources) =>
+  Effect.gen(function* () {
+    const terms = searchTerms(query)
+    if (terms.length === 0) return []
+    return holding(terms, yield* sources.bookmarks)
+  }).pipe(
     Effect.catch((error) =>
       Effect.as(
         Effect.logWarning("Spotlight couldn't search bookmarks", error),
@@ -261,18 +301,16 @@ const historyCandidate = (page: HistoryPage): ResultCandidate => {
 // is granted
 const searchesHistory = Permissions.use((permissions) => permissions.containsPermission("history"))
 
-const searchHistoryFor = Effect.fnUntraced(function* (query: string) {
-  if (query.trim() === "") return []
+/** The pages visited in the last week that hold every word of `query`, newest first. */
+const searchHistoryFor = Effect.fnUntraced(function* (query: string, sources: SpotlightSources) {
+  const terms = searchTerms(query)
+  if (terms.length === 0) return []
   if (!(yield* searchesHistory)) return []
-  return yield* (yield* History).search({
-    text: query.trim(),
-    maxResults: HISTORY_LIMIT,
-    startTime: 0,
-  })
+  return holding(terms, yield* sources.weekHistory).slice(0, HISTORY_LIMIT)
 })
 
-const searchHistory = (query: string) =>
-  searchHistoryFor(query).pipe(
+const searchHistory = (query: string, sources: SpotlightSources) =>
+  searchHistoryFor(query, sources).pipe(
     Effect.catch((error) =>
       Effect.as(
         Effect.logWarning("Spotlight couldn't search history", error),
@@ -344,9 +382,17 @@ const openCandidateSources = Effect.fnUntraced(function* (callerWindowId: Window
 // Not one after another: over many pages, Chrome takes tens of milliseconds to search the bookmarks
 // and history, and everything else is read and prepared meanwhile. What to leave out of what the
 // searches find comes from those reads, so it is left out once all three are in
-const gatherCandidates = Effect.fnUntraced(function* (callerWindowId: WindowId, query: string) {
+const gatherCandidates = Effect.fnUntraced(function* (
+  callerWindowId: WindowId,
+  query: string,
+  held: SpotlightSources,
+) {
   const [sources, foundBookmarks, visitedPages] = yield* Effect.all(
-    [openCandidateSources(callerWindowId), searchBookmarks(query), searchHistory(query)],
+    [
+      openCandidateSources(callerWindowId),
+      searchBookmarks(query, held),
+      searchHistory(query, held),
+    ],
     { concurrency: "unbounded" },
   )
   const { tabs, pins, closedPins, closedFavorites, pinnedIds, toTabCandidate, spaces } = sources
@@ -566,37 +612,104 @@ const toResult = (entry: SpotlightEntry<ResultCandidate>): SpotlightResult =>
     SearchWeb: ({ query }): SpotlightResult => ({ _tag: "SearchWeb", query }),
   })
 
-/** The pages history mode ranks what is typed against, most recently visited first. */
-export type RecentHistory = Effect.Effect<ReadonlyArray<HistoryPage>, BrowserApiError, History>
+/**
+ * What one Spotlight finds things in as it's typed in, each read from Chrome once, by the first
+ * search that needs it, and kept for the searches after it. The history needs the `history`
+ * permission.
+ */
+export interface SpotlightSources {
+  /** The pages visited in the last week, newest first, as they're matched. */
+  readonly weekHistory: Effect.Effect<
+    ReadonlyArray<Searchable<HistoryPage>>,
+    BrowserApiError,
+    History
+  >
+  /**
+   * The pages visited most recently, newest first, as many as history mode can rank allowing for
+   * typos while typing stays quick.
+   */
+  readonly recentHistory: Effect.Effect<ReadonlyArray<HistoryPage>, BrowserApiError, History>
+  /** Every page in the history, newest first, as they're matched. */
+  readonly wholeHistory: Effect.Effect<
+    ReadonlyArray<Searchable<HistoryPage>>,
+    BrowserApiError,
+    History
+  >
+  /** Every bookmark, as they're matched. */
+  readonly bookmarks: Effect.Effect<ReadonlyArray<Searchable<Bookmark>>, BrowserApiError, Bookmarks>
+}
+
+const historyPagesSince = (startTime: number, maxResults: number) =>
+  History.use((history) => history.search({ text: "", maxResults, startTime }))
+
+const asSearchablePages = (pages: ReadonlyArray<HistoryPage>) =>
+  pages.map((page) => searchableOf(page, page.title, page.url))
 
 /**
- * Reads the {@link RecentHistory}: the pages visited most recently, as many as ranking them all
- * stays quick for while typing. Needs the `history` permission.
+ * Makes the {@link SpotlightSources} of a Spotlight. Kept apart for each Spotlight rather than
+ * shared by them all, which would leave out the pages visited and the bookmarks made since.
  */
-export const readRecentHistory: RecentHistory = History.use((history) =>
-  history.search({ text: "", maxResults: RECENT_HISTORY_SIZE, startTime: 0 }),
-)
-
-// Not Chrome's text search alone: it finds only pages holding the words as typed, so a typo would
-// find nothing. The recent pages are ranked here instead, and the text search adds the older pages
-// beyond them that hold the words as typed
-const historyModePages = Effect.fnUntraced(function* (query: string, recent: RecentHistory) {
-  const recentPages = yield* recent
-  if (query.trim() === "") return recentPages
-  const recentUrls = new Set(recentPages.map((page) => page.url))
-  const older = yield* (yield* History).search({
-    text: query.trim(),
-    maxResults: HISTORY_MODE_LIMIT,
-    startTime: 0,
-  })
-  return [...recentPages, ...older.filter((page) => !recentUrls.has(page.url))]
+export const makeSpotlightSources: Effect.Effect<SpotlightSources> = Effect.gen(function* () {
+  const weekHistory = yield* Effect.cached(
+    Effect.flatMap(Clock.currentTimeMillis, (now) =>
+      Effect.map(historyPagesSince(now - WEEK, WEEK_HISTORY_SIZE), asSearchablePages),
+    ),
+  )
+  const recentHistory = yield* Effect.cached(historyPagesSince(0, RECENT_HISTORY_SIZE))
+  const wholeHistory = yield* Effect.cached(
+    Effect.map(historyPagesSince(0, WHOLE_HISTORY_SIZE), asSearchablePages),
+  )
+  const bookmarks = yield* Effect.cached(
+    Bookmarks.use((all) => all.getTree).pipe(
+      Effect.map((tree) =>
+        bookmarksUnder(tree).map((bookmark) =>
+          searchableOf(bookmark, bookmark.title, bookmark.url),
+        ),
+      ),
+    ),
+  )
+  return { weekHistory, recentHistory, wholeHistory, bookmarks }
 })
 
-const historyModeResults = Effect.fnUntraced(function* (query: string, recent: RecentHistory) {
+/**
+ * Reads what the usual search finds things in, before anything is typed: the bookmarks, and the
+ * history of the last week with the `history` permission. Never fails.
+ */
+export const readAhead = (sources: SpotlightSources) =>
+  Effect.ignore(
+    Effect.all(
+      [
+        sources.bookmarks,
+        Effect.flatMap(searchesHistory, (granted) =>
+          granted ? Effect.asVoid(sources.weekHistory) : Effect.void,
+        ),
+      ],
+      { concurrency: "unbounded" },
+    ),
+  )
+
+// Not every page ranked allowing for typos: over the whole history that takes longer than between
+// keys. The recent pages are, and the older ones that hold the words as typed are added to them
+const historyModePages = Effect.fnUntraced(function* (query: string, sources: SpotlightSources) {
+  const recentPages = yield* sources.recentHistory
+  const terms = searchTerms(query)
+  if (terms.length === 0) {
+    // Read while history mode lists the recent pages, so what's typed next waits for no reading
+    yield* Effect.forkDetach(Effect.ignore(sources.wholeHistory))
+    return recentPages
+  }
+  const recentUrls = new Set(recentPages.map((page) => page.url))
+  const older = holding(terms, yield* sources.wholeHistory)
+    .filter((page) => !recentUrls.has(page.url))
+    .slice(0, HISTORY_MODE_LIMIT)
+  return [...recentPages, ...older]
+})
+
+const historyModeResults = Effect.fnUntraced(function* (query: string, sources: SpotlightSources) {
   if (!(yield* searchesHistory)) {
     return [{ _tag: "TurnOnHistorySearch" }] satisfies ReadonlyArray<SpotlightResult>
   }
-  const pages = yield* historyModePages(query, recent)
+  const pages = yield* historyModePages(query, sources)
   return searchSpotlight(
     query,
     pages.filter((page) => isOpenableUrl(page.url)).map(historyCandidate),
@@ -623,17 +736,17 @@ export const activeSpaceTheme = Effect.fnUntraced(function* (callerWindowId: Win
 /**
  * Finds the results to list for `query` in Spotlight opened over the `callerWindowId` window.
  *
- * @param recentHistory - The pages `History` ranks; reused across the searches of one Spotlight,
- *   it can be read once for all of them.
+ * @param sources - What the Spotlight searched in finds things in, read once for all its searches.
  *
  * @remarks
- * `Actions` returns commands only. `All` adds commands and browsing history (the latter only with
- * the `history` permission) only when something has been typed. In `All`, a bang typed with `!`
- * (one of a command's keywords, or one of the bundled list while bangs are on) puts its site search
- * first, and a trigger being typed is followed by the bangs it can become. `Site` returns the site
- * search of the query's bang alone, or nothing when no bang in it is known. `History` returns
- * browsing history alone, the pages of open tabs included, forgiving typos as `All` does; without
- * the `history` permission, it returns {@link SpotlightResult} `TurnOnHistorySearch` alone.
+ * `Actions` returns commands only. `All` adds commands and the browsing history of the last week
+ * (the latter only with the `history` permission) only when something has been typed. In `All`, a
+ * bang typed with `!` (one of a command's keywords, or one of the bundled list while bangs are on)
+ * puts its site search first, and a trigger being typed is followed by the bangs it can become.
+ * `Site` returns the site search of the query's bang alone, or nothing when no bang in it is known.
+ * `History` returns the whole browsing history alone, the pages of open tabs included, forgiving
+ * typos in the pages visited most recently as `All` does; without the `history` permission, it
+ * returns {@link SpotlightResult} `TurnOnHistorySearch` alone.
  *
  * Never fails. When tabs or bookmarks can't be read, they're treated as having no results, and
  * only the items for opening the URL and searching the web are returned.
@@ -642,11 +755,11 @@ export const findSpotlightResults = Effect.fnUntraced(function* (
   callerWindowId: WindowId,
   query: string,
   mode: SpotlightMode,
-  recentHistory: RecentHistory,
+  sources: SpotlightSources,
 ) {
   if (mode === "History") {
     return {
-      results: yield* historyModeResults(query, recentHistory).pipe(
+      results: yield* historyModeResults(query, sources).pipe(
         Effect.catch((error) =>
           Effect.as(Effect.logWarning("Spotlight couldn't search history", error), []),
         ),
@@ -683,7 +796,7 @@ export const findSpotlightResults = Effect.fnUntraced(function* (
       // In command mode too: a bang typed there is chosen into the usual search
       bangResultsOrEmpty(query),
       mode === "All"
-        ? gatherCandidates(callerWindowId, query).pipe(
+        ? gatherCandidates(callerWindowId, query, sources).pipe(
             Effect.catch((error) =>
               Effect.as(Effect.logWarning("Couldn't gather Spotlight results", error), []),
             ),
