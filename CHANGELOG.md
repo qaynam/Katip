@@ -12,47 +12,51 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 ## English
 
-Command Palette search is now more than 10 times as fast as before, with results that update on every keystroke.
+Searching as you type in the Command Palette is much faster, and to make that possible, regular search now looks through only the past week of browsing history.
+
+### 🚀 New
+
+#### Partial matches for history in regular search
+
+Regular Command Palette search now finds pages in your browsing history by any part of their title or address. For example, typing "hub" finds pages on github.com.
 
 ### ✨ Improved
 
-#### Faster results as you type
+#### Much faster Command Palette search
 
-With a long browsing history, the Command Palette could take so long to search that results stayed the same until you stopped typing. With 60,000 pages in your history, each search now takes 3–10 ms instead of 130–155 ms, so results update with every letter you type.
+With a long browsing history, search results could stay the same until you stopped typing. In a test with 60,000 history entries, search time per keystroke went from 130–155 ms to 3–10 ms, cutting the wait by more than 90%.
 
-#### Full history search in 8–13 ms
+#### Regular search limited to the past week of history
 
-With Search History, you can now search your entire browsing history in 8–13 ms per keystroke, even with 60,000 pages in your history.
+To make search faster, regular Command Palette search now searches only pages you visited in the past week. To search your whole history, switch to Search History.
 
-#### History in regular search
+#### Faster full history search
 
-Regular search now shows only the pages you visited in the past week. To find older pages, use Search History.
-
-#### Partial matches for bookmarks and history
-
-You can now find bookmarks and pages in your history by typing any part of their title or address, just as you can with tabs.
+In a test with 60,000 history entries, search time per keystroke in Search History went from 130–210 ms to 8–13 ms, cutting the wait by 90% or more.
 
 ## 日本語
 
-コマンドパレットの検索がこれまでの 10 倍以上速くなり、キーを押すたびに結果が更新されるようになりました。
+コマンドパレットの検索を大幅に高速化し、それにあわせて通常の検索で探す閲覧履歴を直近 1 週間分にしました。
+
+### 🚀 新機能
+
+#### 通常の検索で閲覧履歴の部分一致に対応
+
+通常の検索でも、閲覧履歴をタイトルやアドレスの一部から探せるようになりました。たとえば「hub」と入力すると、github.com のページが出てきます。
 
 ### ✨ 改善
 
-#### 入力に追いつく検索結果
+#### コマンドパレットでの検索結果の大幅速度改善
 
-閲覧履歴が多いと、コマンドパレットの検索に時間がかかり、入力を終えるまで結果が変わらないことがありました。履歴が 6 万件ある場合、キーを押すたびにかかる検索時間が 130〜155 ms から 3〜10 ms に短縮され、1 文字入力するごとに結果が更新されるようになりました。
+閲覧履歴が多いと、入力し終わるまで検索結果が切り替わらないことがありました。履歴 6 万件で試したところ、1 文字ごとの検索時間が 130〜155 ms から 3〜10 ms になり、待ち時間が 9 割以上短くなりました。
 
-#### 8〜13 ms での全履歴検索
+#### 通常の検索で探す閲覧履歴を直近 1 週間分に変更
 
-「履歴を検索」では、閲覧履歴が 6 万件あっても、キー入力 1 回あたり 8〜13 ms ですべての履歴を検索できるようになりました。
+高速化のため、通常の検索では直近 1 週間に開いたページの履歴だけを探すようにしました。それより前の履歴を探すときは「履歴を検索」に切り替えてください。
 
-#### 通常の検索に出る履歴
+#### 全履歴検索の高速化
 
-通常の検索に出る履歴は、直近 1 週間に開いたページだけになりました。それより前に開いたページは「履歴を検索」で探せます。
-
-#### ブックマークと履歴の部分一致検索
-
-ブックマークや履歴にあるページも、タブと同じように、タイトルやアドレスのどの部分を入力しても見つけられるようになりました。
+「履歴を検索」で全履歴を探す場合も、履歴 6 万件で試したところ、1 文字ごとの検索時間が 130〜210 ms から 8〜13 ms になり、待ち時間が 9 割以上短くなりました。
 
 ## 1.16.1 — 2026-12-02
 
