@@ -37,8 +37,23 @@ export const openSpotlight = Effect.fn("openSpotlight")(function* (
   address: string | null = null,
 ) {
   const windows = yield* Windows
+  const tabs = yield* Tabs
   const { origin } = yield* ExtensionInfo
-  const opened = Array.findFirst(yield* (yield* Tabs).query({}), isSpotlightPage(origin))
+  // Read all at once, though only the open Spotlight is needed when it serves the caller already:
+  // read one after another, each would hold the opening of the window up by a round trip to the
+  // browser
+  const [allTabs, caller, [shown], settings, spaceTheme, opensBehind] = yield* Effect.all(
+    [
+      tabs.query({}),
+      windows.get(callerWindowId),
+      tabs.query({ windowId: callerWindowId, active: true }),
+      (yield* SettingsRepository).get,
+      activeSpaceTheme(callerWindowId),
+      (yield* KeyboardShortcuts).isMac.pipe(Effect.orElseSucceed(() => false)),
+    ],
+    { concurrency: "unbounded" },
+  )
+  const opened = Array.findFirst(allTabs, isSpotlightPage(origin))
   if (Option.isSome(opened)) {
     const spotlight = opened.value
     const servesCaller =
@@ -50,11 +65,9 @@ export const openSpotlight = Effect.fn("openSpotlight")(function* (
     }
     yield* windows.remove(spotlight.windowId)
   }
-  const caller = yield* windows.get(callerWindowId)
   if (!Option.contains(caller.type, "normal")) return
   // Pictured for Spotlight to draw behind its results: the page a shortcut was pressed on, which
   // the shortcut lets Katip picture, or any page once Katip may picture every page
-  const [shown] = yield* (yield* Tabs).query({ windowId: callerWindowId, active: true })
   if (shown !== undefined) {
     const tabId = shown.id
     yield* (yield* SpotlightHub).picture(
@@ -64,28 +77,26 @@ export const openSpotlight = Effect.fn("openSpotlight")(function* (
       ),
     )
   }
-  const { spotlightSize, spotlightPosition, locale } = yield* (yield* SettingsRepository).get
+  const { spotlightSize, spotlightPosition, locale } = settings
   const boundsOver = (callerBounds: WindowBounds) => {
     const full = spotlightBoundsOver(callerBounds, spotlightSize, spotlightPosition)
     return SPOTLIGHT_LAYOUTS[spotlightSize].collapses
       ? { ...full, height: SPOTLIGHT_SEARCH_HEIGHT + TITLE_BAR_ALLOWANCE }
       : full
   }
-  // Not opened in front on macOS: there a new window shows black until the page's first frame,
-  // which flashes over a light theme, while one opened unfocused goes behind the focused window
-  // and draws there unseen. Elsewhere an unfocused window still opens in front, black all the same
-  const opensBehind = yield* (yield* KeyboardShortcuts).isMac.pipe(
-    Effect.orElseSucceed(() => false),
-  )
   yield* windows.create({
     url: spotlightPageUrl(origin, {
       callerWindowId,
-      spaceTheme: yield* activeSpaceTheme(callerWindowId),
+      spaceTheme,
       size: spotlightSize,
       locale,
       address,
     }),
     type: "popup",
+    // Not opened in front on macOS: there a new window shows black until the page's first frame,
+    // which flashes over a light theme, while one opened unfocused goes behind the focused window
+    // and draws there unseen. Elsewhere an unfocused window still opens in front, black all the
+    // same
     focused: !opensBehind,
     ...Option.getOrElse(Option.map(caller.bounds, boundsOver), () => ({})),
   })

@@ -70,16 +70,21 @@ if (opening === null) {
       },
     },
   })
-  // The second animation frame comes once the first frame has been drawn. On macOS the window
-  // waits behind the calling one until then, so that it never shows black (see
-  // spotlight-window.ts); elsewhere it's in front and focused already, and this changes nothing
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
+  // A task queued in the first animation frame runs once that frame has been drawn. On macOS the
+  // window waits behind the calling one until then, so that it never shows black (see
+  // spotlight-window.ts); elsewhere it's in front and focused already, and this changes nothing.
+  // Not the second animation frame, which comes once the first has been drawn too, but a whole
+  // frame later
+  requestAnimationFrame(() => {
+    const drawn = new MessageChannel()
+    drawn.port1.onmessage = () => {
+      drawn.port1.close()
       void spotlightWindowId.then((windowId) => {
         if (windowId === undefined) return
         // Rejected when the window has closed meanwhile, which leaves nothing to bring forward
         chrome.windows.update(windowId, { focused: true }).catch(() => {})
       })
-    }),
-  )
+    }
+    drawn.port2.postMessage(null)
+  })
 }

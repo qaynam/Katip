@@ -603,21 +603,69 @@ describe("Spotlight search", () => {
 })
 
 describe("what Spotlight draws behind its results", () => {
-  it.effect("is the page of the window it opened over, pictured as it opened", () =>
+  it.effect("is the page of the window it opened over", () =>
     inBackground(
       Effect.gen(function* () {
         const fake = yield* FakeBrowser
         const { windowId, tabIds } = yield* fake.seedWindow({
           tabs: [{ url: "https://a.example/", active: true }],
         })
+        yield* initialize
         yield* openSpotlight(windowId)
+        const spotlight = yield* connectSpotlight(windowId)
+        yield* spotlight.search("")
 
-        const { tabId, image } = yield* (yield* connectSpotlight(windowId)).pictured
+        const { tabId, image } = yield* spotlight.pictured
 
         expect({ tabId, image }).toStrictEqual({
           tabId: tabIds[0],
           image: `data:image/jpeg;base64,window-${windowId}-capture-0`,
         })
+      }),
+    ),
+  )
+
+  it.effect("comes after Spotlight's first results, and only once", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const fake = yield* FakeBrowser
+        const { windowId } = yield* fake.seedWindow({
+          tabs: [{ url: "https://a.example/", active: true }],
+        })
+        yield* initialize
+        yield* openSpotlight(windowId)
+        const { client, server } = makePortPair(SPOTLIGHT_PORT_NAME, spotlightPageSender)
+        yield* Effect.forkScoped((yield* SpotlightHub).serve(server, runSpotlightChoice))
+        const received = yield* Queue.unbounded<SpotlightServerMessage>()
+        yield* client.messages.pipe(
+          Stream.mapEffect((raw) => decodeServerMessage(raw)),
+          Stream.runForEach((message) => Queue.offer(received, message)),
+          Effect.forkScoped,
+        )
+        const search = (requestId: number, query: string) =>
+          Effect.flatMap(
+            encodeClientMessage({
+              _tag: "Search",
+              requestId: RequestId.make(requestId),
+              windowId,
+              query,
+              mode: "All",
+            }),
+            (encoded) => client.post(encoded),
+          )
+
+        yield* search(1, "")
+        const first = [(yield* Queue.take(received))._tag, (yield* Queue.take(received))._tag]
+        yield* search(2, "a")
+        const second = (yield* Queue.take(received))._tag
+        yield* Effect.yieldNow
+
+        expect([...first, second, yield* Queue.size(received)]).toStrictEqual([
+          "SearchResults",
+          "Pictured",
+          "SearchResults",
+          0,
+        ])
       }),
     ),
   )

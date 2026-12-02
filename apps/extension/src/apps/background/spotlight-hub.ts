@@ -1,4 +1,4 @@
-import { Context, Deferred, Effect, Layer, Match, Option, Ref, Schema, Stream } from "effect"
+import { Context, Effect, Layer, Match, Option, Ref, Schema, Stream } from "effect"
 import type { BrowserPort, WindowId } from "#platform/browser"
 import {
   SpotlightClientMessage,
@@ -41,8 +41,8 @@ export class SpotlightHub extends Context.Service<
       ) => Effect.Effect<SpotlightOutcome, never, R>,
     ): Effect.Effect<void, never, R>
     /**
-     * Runs `picturing` on its own, and sends what it pictured to the next Spotlight to connect once
-     * it's done, for Spotlight to draw behind its results.
+     * Keeps `picturing` for the next Spotlight to connect, which runs it once it has answered that
+     * Spotlight's first search and sends what it pictured, for Spotlight to draw behind its results.
      */
     picture<R>(
       picturing: Effect.Effect<Option.Option<TabPicture>, never, R>,
@@ -55,23 +55,23 @@ export class SpotlightHub extends Context.Service<
       // The services search needs are captured here, so serve requires only what choose does
       const searchContext =
         yield* Effect.context<Effect.Services<ReturnType<typeof findSpotlightResults>>>()
-      const picturing = yield* Ref.make<
-        Option.Option<Deferred.Deferred<Option.Option<TabPicture>>>
-      >(Option.none())
+      const toPicture = yield* Ref.make<Option.Option<Effect.Effect<Option.Option<TabPicture>>>>(
+        Option.none(),
+      )
 
-      const picture = <R>(effect: Effect.Effect<Option.Option<TabPicture>, never, R>) =>
-        Effect.gen(function* () {
-          const done = yield* Deferred.make<Option.Option<TabPicture>>()
-          yield* Ref.set(picturing, Option.some(done))
-          yield* Effect.forkDetach(Deferred.into(effect, done))
-        })
+      const picture = <R>(picturing: Effect.Effect<Option.Option<TabPicture>, never, R>) =>
+        Effect.flatMap(Effect.context<R>(), (context) =>
+          Ref.set(toPicture, Option.some(Effect.provideContext(picturing, context))),
+        )
 
-      // Not waited for before answering searches: Chrome can take a while to picture a page
+      // Not run as Spotlight opens, though the page could change meanwhile: what Chrome pictures
+      // then arrives, is saved and is sent while Spotlight's first search is being answered, and
+      // holds its results up. Spotlight fades the picture in slowly, so it isn't missed being late
       const sendPicture = (
         port: BrowserPort,
-        pending: Deferred.Deferred<Option.Option<TabPicture>>,
+        picturing: Effect.Effect<Option.Option<TabPicture>>,
       ) =>
-        Effect.flatMap(Deferred.await(pending), (pictured) =>
+        Effect.flatMap(picturing, (pictured) =>
           Option.match(pictured, {
             onNone: () => Effect.void,
             onSome: ({ tabId, image }) => reply(port, { _tag: "Pictured", tabId, image }),
@@ -88,63 +88,66 @@ export class SpotlightHub extends Context.Service<
       ) =>
         // Taken by the Spotlight that connects: one opened later without a picture of its own would
         // otherwise draw this one's page behind its results
-        Effect.flatMap(Ref.getAndSet(picturing, Option.none()), (pending) =>
-          Effect.andThen(
-            Option.isSome(pending)
-              ? Effect.forkChild(sendPicture(port, pending.value))
-              : Effect.void,
-            // Read for each Spotlight opened rather than kept between them, which would leave out
-            // the pages visited since
-            Effect.flatMap(
-              Effect.all([Effect.cached(readRecentHistory), Ref.make(0)]),
-              ([recentHistory, searchesArrived]) => {
-                const handle = (message: SpotlightClientMessage) =>
-                  Match.valueTags(message, {
-                    Search: ({ requestId, windowId, query, mode }) =>
-                      findSpotlightResults(windowId, query, mode, recentHistory).pipe(
-                        Effect.provideContext(searchContext),
-                        Effect.flatMap(({ results, spaceTheme }) =>
-                          reply(port, { _tag: "SearchResults", requestId, results, spaceTheme }),
-                        ),
+        Effect.flatMap(Ref.getAndSet(toPicture, Option.none()), (pending) =>
+          // Read for each Spotlight opened rather than kept between them, which would leave out
+          // the pages visited since
+          Effect.flatMap(
+            Effect.all([Effect.cached(readRecentHistory), Ref.make(0), Ref.make(pending)]),
+            ([recentHistory, searchesArrived, stillToPicture]) => {
+              const pictureOnce = Effect.flatMap(
+                Ref.getAndSet(stillToPicture, Option.none()),
+                (picturing) =>
+                  Option.isSome(picturing)
+                    ? Effect.asVoid(Effect.forkChild(sendPicture(port, picturing.value)))
+                    : Effect.void,
+              )
+              const handle = (message: SpotlightClientMessage) =>
+                Match.valueTags(message, {
+                  Search: ({ requestId, windowId, query, mode }) =>
+                    findSpotlightResults(windowId, query, mode, recentHistory).pipe(
+                      Effect.provideContext(searchContext),
+                      Effect.flatMap(({ results, spaceTheme }) =>
+                        reply(port, { _tag: "SearchResults", requestId, results, spaceTheme }),
                       ),
-                    Choose: ({ requestId, windowId, result, target }) =>
-                      Effect.flatMap(choose(windowId, result, target), (outcome) =>
-                        reply(port, { _tag: "ChoiceSettled", requestId, outcome }),
-                      ),
-                  })
-                const arrive = Effect.fnUntraced(function* (raw: unknown) {
-                  const message = yield* Effect.option(decodeClientMessage(raw))
-                  if (Option.isNone(message) || message.value._tag !== "Search") {
-                    return { message, searchNumber: null }
-                  }
-                  return {
-                    message,
-                    searchNumber: yield* Ref.updateAndGet(searchesArrived, (n) => n + 1),
-                  }
-                })
-                // Not every search is answered in turn: over a long history each takes a tenth of a
-                // second or more, so the searches typed meanwhile would queue up, and the answer to
-                // what was typed last, the only one Spotlight shows, would come a second or more late
-                const isReplaced = (searchNumber: number | null) =>
-                  Effect.map(
-                    Ref.get(searchesArrived),
-                    (arrived) => searchNumber !== null && searchNumber < arrived,
-                  )
-                return port.messages.pipe(
-                  Stream.mapEffect(arrive),
-                  // Read ahead of the answers: read only as each turn came, the later searches
-                  // would still be unread, and no search would look replaced
-                  Stream.buffer({ capacity: "unbounded" }),
-                  Stream.runForEach(({ message, searchNumber }) =>
-                    Effect.flatMap(isReplaced(searchNumber), (replaced) =>
-                      replaced
-                        ? Effect.void
-                        : Option.match(message, { onNone: () => Effect.void, onSome: handle }),
+                      Effect.andThen(pictureOnce),
                     ),
-                  ),
+                  Choose: ({ requestId, windowId, result, target }) =>
+                    Effect.flatMap(choose(windowId, result, target), (outcome) =>
+                      reply(port, { _tag: "ChoiceSettled", requestId, outcome }),
+                    ),
+                })
+              const arrive = Effect.fnUntraced(function* (raw: unknown) {
+                const message = yield* Effect.option(decodeClientMessage(raw))
+                if (Option.isNone(message) || message.value._tag !== "Search") {
+                  return { message, searchNumber: null }
+                }
+                return {
+                  message,
+                  searchNumber: yield* Ref.updateAndGet(searchesArrived, (n) => n + 1),
+                }
+              })
+              // Not every search is answered in turn: over a long history each takes a tenth of a
+              // second or more, so the searches typed meanwhile would queue up, and the answer to
+              // what was typed last, the only one Spotlight shows, would come a second or more late
+              const isReplaced = (searchNumber: number | null) =>
+                Effect.map(
+                  Ref.get(searchesArrived),
+                  (arrived) => searchNumber !== null && searchNumber < arrived,
                 )
-              },
-            ),
+              return port.messages.pipe(
+                Stream.mapEffect(arrive),
+                // Read ahead of the answers: read only as each turn came, the later searches
+                // would still be unread, and no search would look replaced
+                Stream.buffer({ capacity: "unbounded" }),
+                Stream.runForEach(({ message, searchNumber }) =>
+                  Effect.flatMap(isReplaced(searchNumber), (replaced) =>
+                    replaced
+                      ? Effect.void
+                      : Option.match(message, { onNone: () => Effect.void, onSome: handle }),
+                  ),
+                ),
+              )
+            },
           ),
         )
 
