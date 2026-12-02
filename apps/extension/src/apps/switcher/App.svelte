@@ -287,7 +287,6 @@
   style:--text={appearance.text}
   style:--text-muted={appearance.mutedText}
   style:--accent={appearance.accent}
-  style:--active={appearance.activeSurface}
   style:--divider={appearance.divider}
 >
   <!-- Extensions can't open a window that lets what's behind it show through, so the page it was
@@ -421,15 +420,18 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* The shadow under the active tab's row in the sidebar (see sidepanel/theme.css) */
+  /* The chosen tab's colors: white on a dark window and the reverse on a light one, rather than
+     the Space's, in which it would hardly stand out among pages pictured in all colors */
   .switcher[data-scheme="light"] {
     color-scheme: light;
-    --active-shadow: 0 1px 2px rgb(0 0 0 / 0.07), 0 0 0 0.5px rgb(0 0 0 / 0.05);
+    --chosen: rgb(28 28 31);
+    --on-chosen: rgb(255 255 255);
   }
 
   .switcher[data-scheme="dark"] {
     color-scheme: dark;
-    --active-shadow: 0 1px 2px rgb(0 0 0 / 0.28), inset 0 0 0 0.5px rgb(255 255 255 / 0.06);
+    --chosen: rgb(255 255 255);
+    --on-chosen: rgb(28 28 31);
   }
 
   .switcher :global(*),
@@ -530,9 +532,9 @@
     color: var(--tab-muted);
   }
 
-  /* Each tab and note stands on a surface of its own, more of the Space's colors than the page
-     behind, so it stands out from it without glaring over a page much darker or lighter */
-  .status,
+  /* Each tab and the search field stand on a surface of their own, more of the Space's colors
+     than the page behind, so they stand out from it without glaring over a page much darker or
+     lighter */
   .search-field,
   .tab {
     position: relative;
@@ -541,7 +543,6 @@
   }
 
   /* Not color-mix(): a theme of several colors is a gradient */
-  .status::before,
   .search-field::before,
   .tab::before {
     content: "";
@@ -553,11 +554,14 @@
     opacity: 0.6;
   }
 
+  /* Words alone in the middle, with no surface: with no tab around it, a card would look like
+     a tab */
   .status {
+    place-self: center;
     margin: 0;
     padding: 16px 24px;
-    border-radius: 14px;
-    color: var(--text-muted);
+    color: var(--tab-muted);
+    text-align: center;
   }
 
   .grid {
@@ -577,14 +581,8 @@
     cursor: default;
   }
 
-  /* Drawn as the active tab's row is in the sidebar */
   .tab[aria-selected="true"] {
-    box-shadow: var(--active-shadow);
-  }
-
-  .tab[aria-selected="true"]::before {
-    background: linear-gradient(var(--active), var(--active)), var(--background);
-    opacity: 1;
+    box-shadow: 0 0 0 2px var(--chosen);
   }
 
   .picture {
@@ -644,6 +642,15 @@
     text-overflow: ellipsis;
     color: var(--tab-muted);
     font-size: 12px;
+  }
+
+  .tab[aria-selected="true"] .label {
+    background: var(--chosen);
+    color: var(--on-chosen);
+  }
+
+  .tab[aria-selected="true"] .host {
+    color: color-mix(in srgb, var(--on-chosen) 64%, transparent);
   }
 
   /* Shown only until every page may be pictured */

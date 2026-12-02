@@ -8,6 +8,36 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 各言語の冒頭にそのバージョンの要約を 1 文で記載し、その下に変更内容を「新機能」「改善」「修正」に分類して、変更ごとに短い見出しを付けて説明します。1.14.0 までは、短い太字の見出しを付けた箇条書きで記載していました。
 
+## Unreleased
+
+## English
+
+Make the chosen tab in the tab switcher easier to tell apart from the others, and show the note when no tab matches in the middle of the tab switcher.
+
+### ✨ Improved
+
+#### The chosen tab in the tab switcher
+
+The chosen tab looked much like the others. It now has a white border and a white label on a dark theme, and a black border and a black label on a light theme.
+
+#### The note when no tab matches
+
+When no tab matched what you typed, the note saying so sat in a card at the top left, where it looked like a tab. It now shows as text alone in the middle.
+
+## 日本語
+
+タブスイッチャーで選んでいるタブを見分けやすくし、一致するタブがないときの表示をタブスイッチャーの真ん中に移しました。
+
+### ✨ 改善
+
+#### タブスイッチャーで選んでいるタブの表示
+
+選んでいるタブが、ほかのタブとほとんど同じ見た目でした。今回の改善で、ダークテーマでは白い枠と白いラベル、ライトテーマでは黒い枠と黒いラベルで表示されるようになりました。
+
+#### 一致するタブがないときの表示
+
+入力した文字に一致するタブがないとき、それを伝える文字がカードに入って左上に表示され、タブのように見えていました。今回の改善で、カードなしで真ん中に表示されるようになりました。
+
 ## 1.16.0 — 2026-12-02
 
 ## English
