@@ -61,6 +61,7 @@ if (opening === null) {
   const shown = resolveLocale(opening.locale, navigator.languages)
   const translator = translatorOf(shown, switcherCatalogs[shown])
   document.documentElement.lang = translator.languageTag
+  document.documentElement.dir = translator.textDirection
   document.title = translator.t("switcher.documentTitle")
   const connection = connectTabSwitcher(openPort)
   let showWindow: () => void = () => {}

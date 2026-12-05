@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { type PageNotice, showPageToast } from "./page-toast"
 
+const inEnglish = { lang: "en", dir: "ltr" } as const
+
 const cardsShown = () =>
   [...document.querySelectorAll("katip-toast")].flatMap((host) => {
     const card = host.shadowRoot?.querySelector<HTMLElement>(".notice")
@@ -22,28 +24,28 @@ afterEach(() => {
 
 describe("showPageToast", () => {
   it("shows the title as it is, without interpreting it as HTML", () => {
-    showPageToast({ tone: "Done", title: "Copied <b>URL</b>" })
+    showPageToast({ ...inEnglish, tone: "Done", title: "Copied <b>URL</b>" })
 
     expect(shownNotices()).toStrictEqual([{ role: "status", title: "Copied <b>URL</b>" }])
   })
 
   it("tells of a failure as an alert", () => {
-    showPageToast({ tone: "Alert", title: "Couldn’t copy" })
+    showPageToast({ ...inEnglish, tone: "Alert", title: "Couldn’t copy" })
 
     expect(shownNotices().map(({ role }) => role)).toStrictEqual(["alert"])
   })
 
   it("replaces a notice that is still on the page", () => {
-    showPageToast({ tone: "Done", title: "first" })
+    showPageToast({ ...inEnglish, tone: "Done", title: "first" })
 
-    showPageToast({ tone: "Done", title: "second" })
+    showPageToast({ ...inEnglish, tone: "Done", title: "second" })
 
     expect(shownNotices().map(({ title }) => title)).toStrictEqual(["second"])
   })
 
   it("stays for a couple of seconds, then leaves the page", () => {
     vi.useFakeTimers()
-    showPageToast({ tone: "Done", title: "Copied URL" })
+    showPageToast({ ...inEnglish, tone: "Done", title: "Copied URL" })
 
     vi.advanceTimersByTime(2_500)
     const shownAfterAWhile = shownNotices().length
@@ -52,12 +54,27 @@ describe("showPageToast", () => {
     expect([shownAfterAWhile, shownNotices().length]).toStrictEqual([1, 0])
   })
 
+  it("is written and laid out in Katip's language, not the page's", () => {
+    document.documentElement.dir = "rtl"
+    document.documentElement.lang = "ar"
+    try {
+      showPageToast({ ...inEnglish, tone: "Done", title: "Copied URL" })
+
+      expect(
+        cardsShown().map((card) => [card.getAttribute("lang"), card.getAttribute("dir")]),
+      ).toStrictEqual([["en", "ltr"]])
+    } finally {
+      document.documentElement.removeAttribute("dir")
+      document.documentElement.removeAttribute("lang")
+    }
+  })
+
   it("works the same when rebuilt from its source text, without outer values", () => {
     const rebuilt = new Function(`return (${showPageToast.toString()})`)() as (
       notice: PageNotice,
     ) => void
 
-    rebuilt({ tone: "Done", title: "Copied Markdown link" })
+    rebuilt({ ...inEnglish, tone: "Done", title: "Copied Markdown link" })
 
     expect(shownNotices()).toStrictEqual([{ role: "status", title: "Copied Markdown link" }])
   })
@@ -65,6 +82,7 @@ describe("showPageToast", () => {
 
 describe("showPageToast with something to do on a click", () => {
   const opened = {
+    ...inEnglish,
     tone: "Opened",
     title: "Opened in a new tab",
     action: {
@@ -120,6 +138,7 @@ describe("showPageToast with something to do on a click", () => {
 
 describe("showPageToast with a page to share", () => {
   const copied = {
+    ...inEnglish,
     tone: "Done",
     title: "Copied URL",
     action: { _tag: "Share", label: "Share", title: "Docs", url: "https://a.example/docs" },

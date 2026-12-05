@@ -39,6 +39,7 @@ if (opening === null) {
   const shown = resolveLocale(locale, navigator.languages)
   const translator = translatorOf(shown, spotlightCatalogs[shown])
   document.documentElement.lang = translator.languageTag
+  document.documentElement.dir = translator.textDirection
   document.title = translator.t("spotlight.documentTitle")
   mount(App, {
     target: document.body,

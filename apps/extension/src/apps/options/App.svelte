@@ -209,6 +209,7 @@
   $effect(() => {
     const root = document.documentElement
     root.lang = translator.languageTag
+    root.dir = translator.textDirection
     root.style.colorScheme = appearance.scheme
     root.style.background = appearance.background
   })

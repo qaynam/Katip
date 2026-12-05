@@ -21,6 +21,21 @@ const languageTags: { readonly [L in Locale]: string } = {
 /** The BCP 47 language tag for `<html lang>` and `Intl`. */
 export const languageTagOf = (locale: Locale): string => languageTags[locale]
 
+/** Which way a language's lines run, as `<html dir>` takes it. */
+export type TextDirection = "ltr" | "rtl"
+
+// One for each locale, so that a language written right to left, such as Uyghur, isn't added
+// without saying so
+const textDirections: { readonly [L in Locale]: TextDirection } = {
+  en: "ltr",
+  ja: "ltr",
+  zh: "ltr",
+  es: "ltr",
+}
+
+/** The direction `locale`'s language is written in. */
+export const textDirectionOf = (locale: Locale): TextDirection => textDirections[locale]
+
 /**
  * The names shown in the language options, each written in that language itself so that someone who
  * switched to a language they can't read can still find their way back.

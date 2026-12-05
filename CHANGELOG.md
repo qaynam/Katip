@@ -8,6 +8,28 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 各言語の冒頭にそのバージョンの要約を 1 文で記載し、その下に変更内容を「新機能」「改善」「修正」に分類して、変更ごとに短い見出しを付けて説明します。1.14.0 までは、短い太字の見出しを付けた箇条書きで記載していました。
 
+## Unreleased
+
+## English
+
+Notices that Katip shows on websites written right to left are no longer mirrored.
+
+### 🐛 Fixed
+
+#### Notice layout on right-to-left websites
+
+On websites written right to left, such as Arabic or Hebrew ones, notices like the one shown after copying a URL appeared mirrored, with the check mark and the share button on the wrong sides. They now follow the direction of Katip's language, as on any other website.
+
+## 日本語
+
+右から左に書くサイトで、Katip の通知が左右逆に表示される問題を直しました。
+
+### 🐛 修正
+
+#### 右から左に書くサイトでの通知の向き
+
+アラビア語やヘブライ語など右から左に書くサイトでは、URL をコピーしたときなどに出る通知が左右逆になり、チェックマークと共有ボタンの位置が入れ替わっていました。ほかのサイトと同じく、Katip の言語の向きで表示されるように直しました。
+
 ## 1.17.0 — 2026-12-02
 
 ## English

@@ -20,6 +20,7 @@ const { locale } = await runtime.runPromise(
 const shown = resolveLocale(locale, navigator.languages)
 const translator = translatorOf(shown, await fetchCatalog(shown))
 document.documentElement.lang = translator.languageTag
+document.documentElement.dir = translator.textDirection
 document.title = translator.t("onboarding.documentTitle")
 
 // Read now rather than when a button is pressed: Chrome opens the side panel only while handling

@@ -1,5 +1,14 @@
+import type { TextDirection } from "#modules/i18n"
+
 /** What a notice on a page says. */
 export interface PageNotice {
+  /**
+   * The language tag of Katip's language, which the notice is written and laid out in rather than
+   * in the page's, as `lang` takes it.
+   */
+  readonly lang: string
+  /** The direction Katip's language is written in, as `dir` takes it. */
+  readonly dir: TextDirection
   /** `Done` marks it with a check, `Alert` with an exclamation mark, `Opened` with an arrow out. */
   readonly tone: "Done" | "Alert" | "Opened"
   /** Cut short with an ellipsis when too long for one line. */
@@ -18,8 +27,8 @@ export type PageNoticeAction =
   | { readonly _tag: "Share"; readonly label: string; readonly title: string; readonly url: string }
 
 /**
- * Shows a notice that slides in at the top right of the page for a moment, replacing any notice
- * still on screen. Its text is shown as plain text, never parsed as HTML.
+ * Shows a notice that slides in at the top of the page, on the side its lines end on, for a moment,
+ * replacing any notice still on screen. Its text is shown as plain text, never parsed as HTML.
  *
  * @remarks
  * Injected into a tab as the `func` of `chrome.scripting.executeScript`. Chrome sends the function
@@ -53,10 +62,11 @@ export const showPageToast = (notice: PageNotice): void => {
   --badge: rgb(28 28 31 / 0.88);
   --badge-mark: rgb(255 255 255);
   --alert: #d0362c;
+  --enters-from: calc(100% + 24px);
 
   position: fixed;
   top: 16px;
-  right: 16px;
+  inset-inline-end: 16px;
   z-index: 2147483647;
   display: flex;
   align-items: center;
@@ -64,7 +74,8 @@ export const showPageToast = (notice: PageNotice): void => {
   box-sizing: border-box;
   min-width: 220px;
   max-width: min(360px, calc(100vw - 32px));
-  padding: 11px 16px 11px 12px;
+  padding-block: 11px;
+  padding-inline: 12px 16px;
   border: 0.5px solid var(--border);
   border-radius: 14px;
   background: var(--background);
@@ -80,6 +91,11 @@ export const showPageToast = (notice: PageNotice): void => {
   animation:
     katip-notice-in ${enterMs}ms cubic-bezier(0.2, 0.9, 0.25, 1) both,
     katip-notice-out ${leaveMs}ms cubic-bezier(0.4, 0, 1, 1) ${enterMs + stayMs}ms forwards;
+}
+
+/* Slid in from the side its lines end on, which translateX doesn't follow by itself */
+.notice[dir="rtl"] {
+  --enters-from: calc(-100% - 24px);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -145,7 +161,8 @@ button.notice:focus-visible {
   place-items: center;
   width: 28px;
   height: 28px;
-  margin: -4px -6px -4px auto;
+  margin-block: -4px;
+  margin-inline: auto -6px;
   padding: 0;
   border: 0.5px solid var(--border);
   border-radius: 8px;
@@ -197,14 +214,14 @@ svg {
 @keyframes katip-notice-in {
   from {
     opacity: 0;
-    transform: translateX(calc(100% + 24px));
+    transform: translateX(var(--enters-from));
   }
 }
 
 @keyframes katip-notice-out {
   to {
     opacity: 0;
-    transform: translateX(calc(100% + 24px));
+    transform: translateX(var(--enters-from));
   }
 }
 
@@ -268,6 +285,10 @@ svg {
 
   const card = document.createElement(action?._tag === "Post" ? "button" : "div")
   card.className = isAlert ? "notice alert" : "notice"
+  // Given rather than left to :host's all: initial, which leaves out direction: the notice would
+  // take the page's, and a page written right to left would lay out an English one the other way
+  card.lang = notice.lang
+  card.dir = notice.dir
   card.append(badge, title)
   if (action?._tag === "Post") {
     card.setAttribute("type", "button")

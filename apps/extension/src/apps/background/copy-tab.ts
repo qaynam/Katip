@@ -60,6 +60,8 @@ export const copyTabWithNotice = Effect.fnUntraced(function* (tab: BrowserTab, f
   const notice = yield* Result.match(copied, {
     onSuccess: (told) =>
       Effect.map(currentTranslator, (translator): PageNotice => ({
+        lang: translator.languageTag,
+        dir: translator.textDirection,
         tone: "Done",
         ...told,
         action: {
@@ -73,6 +75,8 @@ export const copyTabWithNotice = Effect.fnUntraced(function* (tab: BrowserTab, f
       Effect.andThen(
         Effect.logWarning("Couldn't copy the tab's URL", error),
         Effect.map(currentTranslator, (translator): PageNotice => ({
+          lang: translator.languageTag,
+          dir: translator.textDirection,
           tone: "Alert",
           title: translator.t("actions.copyFailed"),
         })),

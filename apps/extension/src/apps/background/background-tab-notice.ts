@@ -30,8 +30,11 @@ export const noticeBackgroundTab = Effect.fnUntraced(function* (tab: BrowserTab)
   if (!(yield* (yield* SettingsRepository).get).backgroundTabNotices) return
   const page = yield* pageInFrontThatOpened(tab)
   if (Option.isNone(page)) return
-  const title = (yield* currentTranslator).t("background.backgroundTab.opened")
+  const translator = yield* currentTranslator
+  const title = translator.t("background.backgroundTab.opened")
   const notice: PageNotice = {
+    lang: translator.languageTag,
+    dir: translator.textDirection,
     tone: "Opened",
     title,
     action: {

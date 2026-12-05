@@ -14,5 +14,7 @@ export {
   LocalePreference,
   nativeLanguageNames,
   resolveLocale,
+  type TextDirection,
+  textDirectionOf,
 } from "./locale"
 export { type Duration, type MessageArgs, type Translator, translatorOf } from "./translator"

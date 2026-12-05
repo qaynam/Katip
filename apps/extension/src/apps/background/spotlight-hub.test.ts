@@ -1171,6 +1171,8 @@ describe("choosing a Spotlight command", () => {
               name: "showPageToast",
               args: [
                 {
+                  lang: "en",
+                  dir: "ltr",
                   tone: "Done",
                   title: "Copied URL",
                   action: {

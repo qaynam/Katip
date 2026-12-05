@@ -64,6 +64,8 @@ const noticesOnceShown = (tabId: TabId) =>
   )
 
 const noticeSwitchingTo = (tabId: TabId) => ({
+  lang: "en",
+  dir: "ltr",
   tone: "Opened",
   title: "Opened in a new tab",
   action: {

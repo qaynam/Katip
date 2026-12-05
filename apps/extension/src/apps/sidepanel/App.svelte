@@ -92,6 +92,7 @@
 
   $effect(() => {
     document.documentElement.lang = translator.languageTag
+    document.documentElement.dir = translator.textDirection
   })
 
   let updateNotice = $state.raw<Release | null>(null)

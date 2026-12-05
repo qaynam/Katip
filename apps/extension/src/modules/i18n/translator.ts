@@ -1,5 +1,5 @@
 import type { Catalog, EnglishMessage, MessageKey } from "./catalog"
-import { languageTagOf, type Locale } from "./locale"
+import { languageTagOf, type Locale, type TextDirection, textDirectionOf } from "./locale"
 import type { Message, MessageParams, PlaceholderNames } from "./message"
 
 /**
@@ -35,6 +35,8 @@ export interface Translator<K extends MessageKey = MessageKey> {
   readonly locale: Locale
   /** The language tag for `<html lang>` and `lang` attributes. */
   readonly languageTag: string
+  /** The direction the language is written in, for `<html dir>` and `dir` attributes. */
+  readonly textDirection: TextDirection
   t<Key extends K>(key: Key, ...args: MessageArgs<Key>): string
   /**
    * A negative `value` is in the past, a positive one in the future. Where the language has a
@@ -83,6 +85,7 @@ export const translatorOf = <K extends MessageKey>(
   return {
     locale,
     languageTag,
+    textDirection: textDirectionOf(locale),
     t,
     relativeTime: (value, unit) => {
       relativeTimeFormat ??= new Intl.RelativeTimeFormat(languageTag, { numeric: "auto" })

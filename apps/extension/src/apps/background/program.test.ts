@@ -1782,6 +1782,8 @@ describe("copy shortcuts", () => {
             ["https://copy.example/page?q=1"],
             [
               {
+                lang: "en",
+                dir: "ltr",
                 tone: "Done",
                 title: "Copied URL",
                 action: {
@@ -1813,6 +1815,8 @@ describe("copy shortcuts", () => {
           ["[Release notes](https://copy.example/page)"],
           [
             {
+              lang: "en",
+              dir: "ltr",
               tone: "Done",
               title: "Copied Markdown link",
               action: {
@@ -1896,7 +1900,7 @@ describe("copy shortcuts", () => {
 
         expect([yield* (yield* ClipboardRecorder).written, notices]).toStrictEqual([
           [],
-          [{ tone: "Alert", title: "Couldn’t copy" }],
+          [{ lang: "en", dir: "ltr", tone: "Alert", title: "Couldn’t copy" }],
         ])
       }),
     ),
