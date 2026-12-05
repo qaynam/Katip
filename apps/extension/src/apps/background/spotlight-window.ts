@@ -77,6 +77,9 @@ export const openSpotlight = Effect.fn("openSpotlight")(function* (
       ),
     )
   }
+  // Read while the window opens, which takes longer. Not once Spotlight has answered its first
+  // search: the keys typed as soon as it shows, and Enter after them, would wait for the reading
+  yield* (yield* SpotlightHub).readAheadForNext
   const { spotlightSize, spotlightPosition, locale } = settings
   const boundsOver = (callerBounds: WindowBounds) => {
     const full = spotlightBoundsOver(callerBounds, spotlightSize, spotlightPosition)

@@ -672,20 +672,19 @@ export const makeSpotlightSources: Effect.Effect<SpotlightSources> = Effect.gen(
 })
 
 /**
- * Reads what the usual search finds things in, before anything is typed: the bookmarks, and the
- * history of the last week with the `history` permission. Never fails.
+ * Reads what the usual search finds things in, before anything is typed: the history of the last
+ * week with the `history` permission, then the bookmarks. Never fails.
  */
 export const readAhead = (sources: SpotlightSources) =>
-  Effect.ignore(
-    Effect.all(
-      [
-        sources.bookmarks,
-        Effect.flatMap(searchesHistory, (granted) =>
-          granted ? Effect.asVoid(sources.weekHistory) : Effect.void,
-        ),
-      ],
-      { concurrency: "unbounded" },
+  // Not both at once: Chrome reads the bookmarks on the thread that opens Spotlight's window, and
+  // read alongside the history while it opened, they held the window up by about 20 ms
+  Effect.andThen(
+    Effect.ignore(
+      Effect.flatMap(searchesHistory, (granted) =>
+        granted ? Effect.asVoid(sources.weekHistory) : Effect.void,
+      ),
     ),
+    Effect.ignore(sources.bookmarks),
   )
 
 // Not every page ranked allowing for typos: over the whole history that takes longer than between

@@ -1596,6 +1596,30 @@ describe("Spotlight history results", () => {
     ),
   )
 
+  it.effect(
+    "opened over a window, reads the history of the last week before Spotlight connects, and not again",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const windowId = yield* seedHistory
+          yield* (yield* FakePermissions).grantPermissions(["history"])
+
+          yield* openSpotlight(windowId)
+          for (let turn = 0; turn < 10; turn++) yield* Effect.yieldNow
+          const readBeforeConnecting = yield* (yield* FakeHistory).searches
+          const spotlight = yield* connectSpotlight(windowId)
+          yield* spotlight.search("")
+          const { results } = yield* spotlight.search("katip")
+
+          expect([
+            readBeforeConnecting.map(({ text, startTime }) => [text, startTime]),
+            histories(results).map(({ url }) => url),
+            (yield* (yield* FakeHistory).searches).length,
+          ]).toStrictEqual([[["", -7 * 24 * 60 * 60 * 1000]], ["https://katip.example/docs"], 1])
+        }),
+      ),
+  )
+
   it.effect("leaves out pages visited over a week ago, which history mode finds", () =>
     inBackground(
       Effect.gen(function* () {

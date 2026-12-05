@@ -12,7 +12,13 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 ## English
 
-Notices that Katip shows on websites written right to left are no longer mirrored.
+Pressing Enter right after opening the Command Palette opens the chosen result sooner, and Katip's notices are no longer mirrored on websites written right to left.
+
+### ✨ Improved
+
+#### Shorter wait when pressing Enter right after opening the Command Palette
+
+Typing quickly right after opening the Command Palette and pressing Enter could leave you waiting a moment before the chosen result opened. In a test with 10,000 bookmarks and 20,000 history pages, that wait went from about 100 ms to about 50 ms, roughly half.
 
 ### 🐛 Fixed
 
@@ -22,7 +28,13 @@ On websites written right to left, such as Arabic or Hebrew ones, notices like t
 
 ## 日本語
 
-右から左に書くサイトで、Katip の通知が左右逆に表示される問題を直しました。
+コマンドパレットを開いてすぐに Enter を押したときの待ち時間を短くし、右から左に書くサイトで Katip の通知が左右逆に表示される問題を直しました。
+
+### ✨ 改善
+
+#### コマンドパレットを開いた直後に Enter を押したときの待ち時間の短縮
+
+コマンドパレットを開いた直後に素早く文字を打って Enter を押すと、選んだ結果が開くまでに少し待たされることがありました。ブックマーク 1 万件と履歴 2 万件のテストでは、この待ち時間が約 100 ms から約 50 ms になり、半分ほどに短くなりました。
 
 ### 🐛 修正
 

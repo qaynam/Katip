@@ -7,7 +7,12 @@ import {
   type SpotlightTarget,
   SpotlightServerMessage,
 } from "#protocol"
-import { findSpotlightResults, makeSpotlightSources, readAhead } from "./spotlight-results"
+import {
+  findSpotlightResults,
+  makeSpotlightSources,
+  readAhead,
+  type SpotlightSources,
+} from "./spotlight-results"
 import type { TabPicture } from "./tab-switcher"
 
 const decodeClientMessage = Schema.decodeUnknownEffect(SpotlightClientMessage)
@@ -47,6 +52,11 @@ export class SpotlightHub extends Context.Service<
     picture<R>(
       picturing: Effect.Effect<Option.Option<TabPicture>, never, R>,
     ): Effect.Effect<void, never, R>
+    /**
+     * Starts reading what the next Spotlight to connect searches in, the bookmarks and the history
+     * of the last week, for it to search what this reads rather than read it itself.
+     */
+    readonly readAheadForNext: Effect.Effect<void>
   }
 >()("katip/background/SpotlightHub") {
   static readonly layer = Layer.effect(
@@ -58,6 +68,19 @@ export class SpotlightHub extends Context.Service<
       const toPicture = yield* Ref.make<Option.Option<Effect.Effect<Option.Option<TabPicture>>>>(
         Option.none(),
       )
+
+      const readForNext = yield* Ref.make<Option.Option<SpotlightSources>>(Option.none())
+
+      const readAheadForNext = Effect.gen(function* () {
+        const sources = yield* makeSpotlightSources
+        yield* Ref.set(readForNext, Option.some(sources))
+        // Not a child of the caller's fiber, which ends once the window is asked for, well before
+        // the reading does. Started at once rather than once the caller next waits, so that its
+        // first question to Chrome goes ahead of the window's opening instead of queueing behind it
+        yield* Effect.forkDetach(Effect.provideContext(readAhead(sources), searchContext), {
+          startImmediately: true,
+        })
+      })
 
       const picture = <R>(picturing: Effect.Effect<Option.Option<TabPicture>, never, R>) =>
         Effect.flatMap(Effect.context<R>(), (context) =>
@@ -78,6 +101,15 @@ export class SpotlightHub extends Context.Service<
           }),
         )
 
+      // Taken by the Spotlight that connects, like the picture: one opened later would otherwise
+      // leave out the pages visited since
+      const takeSources = Effect.flatMap(Ref.getAndSet(readForNext, Option.none()), (read) =>
+        Effect.all([
+          Option.match(read, { onNone: () => makeSpotlightSources, onSome: Effect.succeed }),
+          Ref.make(Option.isNone(read)),
+        ]),
+      )
+
       const serve = <R>(
         port: BrowserPort,
         choose: (
@@ -90,8 +122,8 @@ export class SpotlightHub extends Context.Service<
         // otherwise draw this one's page behind its results
         Effect.flatMap(Ref.getAndSet(toPicture, Option.none()), (pending) =>
           Effect.flatMap(
-            Effect.all([makeSpotlightSources, Ref.make(0), Ref.make(pending), Ref.make(true)]),
-            ([sources, searchesArrived, stillToPicture, stillToReadAhead]) => {
+            Effect.all([takeSources, Ref.make(0), Ref.make(pending)]),
+            ([[sources, stillToReadAhead], searchesArrived, stillToPicture]) => {
               const pictureOnce = Effect.flatMap(
                 Ref.getAndSet(stillToPicture, Option.none()),
                 (picturing) =>
@@ -99,8 +131,9 @@ export class SpotlightHub extends Context.Service<
                     ? Effect.asVoid(Effect.forkChild(sendPicture(port, picturing.value)))
                     : Effect.void,
               )
-              // Not before the first answer, which it would hold up, nor once a key is typed, which
-              // would wait for it
+              // For a Spotlight connecting with nothing read for it, as one whose address was opened
+              // by hand. Not before its first answer, which it would hold up, nor once a key is typed,
+              // which would wait for it
               const readAheadOnce = Effect.flatMap(
                 Ref.getAndSet(stillToReadAhead, false),
                 (still) =>
@@ -161,7 +194,7 @@ export class SpotlightHub extends Context.Service<
           ),
         )
 
-      return SpotlightHub.of({ serve, picture })
+      return SpotlightHub.of({ serve, picture, readAheadForNext })
     }),
   )
 }
