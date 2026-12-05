@@ -28,7 +28,8 @@ export type PageNoticeAction =
 
 /**
  * Shows a notice that slides in at the top of the page, on the side its lines end on, for a moment,
- * replacing any notice still on screen. Its text is shown as plain text, never parsed as HTML.
+ * replacing any notice still on screen. Swiped back toward that side, it leaves at once. Its text is
+ * shown as plain text, never parsed as HTML.
  *
  * @remarks
  * Injected into a tab as the `func` of `chrome.scripting.executeScript`. Chrome sends the function
@@ -85,7 +86,9 @@ export const showPageToast = (notice: PageNotice): void => {
     "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
   letter-spacing: -0.003em;
   -webkit-font-smoothing: antialiased;
-  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y;
   -webkit-backdrop-filter: blur(28px) saturate(1.6);
   backdrop-filter: blur(28px) saturate(1.6);
   animation:
@@ -96,6 +99,27 @@ export const showPageToast = (notice: PageNotice): void => {
 /* Slid in from the side its lines end on, which translateX doesn't follow by itself */
 .notice[dir="rtl"] {
   --enters-from: calc(-100% - 24px);
+}
+
+/* Moved by a swipe from then on, rather than by the animations it came in and was to leave with */
+.notice.dragging,
+.notice.settling,
+.notice.leaving {
+  animation: none;
+}
+
+.notice.settling {
+  transition:
+    transform 200ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 200ms ease;
+}
+
+.notice.leaving {
+  opacity: 0;
+  transform: translateX(var(--enters-from));
+  transition:
+    transform var(--leave-ms) cubic-bezier(0.4, 0, 1, 1),
+    opacity var(--leave-ms) ease;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -131,7 +155,6 @@ button.notice {
   margin: 0;
   text-align: start;
   cursor: pointer;
-  pointer-events: auto;
 }
 
 button.notice:hover {
@@ -169,7 +192,6 @@ button.notice:focus-visible {
   background: transparent;
   color: var(--text);
   cursor: pointer;
-  pointer-events: auto;
 }
 
 .share svg {
@@ -243,6 +265,10 @@ svg {
       katip-notice-fade-in 160ms ease both,
       katip-notice-fade-out ${leaveMs}ms ease ${enterMs + stayMs}ms forwards;
   }
+
+  .notice.leaving {
+    transform: none;
+  }
 }
 `
 
@@ -283,7 +309,7 @@ svg {
   title.className = "title"
   title.textContent = notice.title
 
-  const card = document.createElement(action?._tag === "Post" ? "button" : "div")
+  const card: HTMLElement = document.createElement(action?._tag === "Post" ? "button" : "div")
   card.className = isAlert ? "notice alert" : "notice"
   // Given rather than left to :host's all: initial, which leaves out direction: the notice would
   // take the page's, and a page written right to left would lay out an English one the other way
@@ -322,5 +348,88 @@ svg {
   // Not under body: a transform on body would make the fixed position relative to body
   document.documentElement.append(host)
 
-  setTimeout(() => host.remove(), enterMs + stayMs + leaveMs)
+  let removal = setTimeout(() => host.remove(), enterMs + stayMs + leaveMs)
+
+  const leave = (ms: number) => {
+    card.style.removeProperty("transform")
+    card.style.removeProperty("opacity")
+    card.style.setProperty("--leave-ms", `${ms}ms`)
+    card.classList.remove("dragging", "settling")
+    card.classList.add("leaving")
+    setTimeout(() => host.remove(), ms)
+  }
+
+  // Along the side it came in from, the side its lines end on
+  const outward = notice.dir === "rtl" ? -1 : 1
+  const swipedAwayPx = 64
+  const flickedAwayPxPerMs = 0.5
+  let pressed: {
+    readonly pointerId: number
+    readonly startX: number
+    lastX: number
+    lastAt: number
+    speed: number
+  } | null = null
+  let dragged = false
+  card.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return
+    dragged = false
+    pressed = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      lastX: event.clientX,
+      lastAt: event.timeStamp,
+      speed: 0,
+    }
+  })
+  card.addEventListener("pointermove", (event) => {
+    if (pressed === null || event.pointerId !== pressed.pointerId) return
+    const along = (event.clientX - pressed.startX) * outward
+    if (!dragged) {
+      // Not a drag until it has moved a little: a press that wobbles is still a click
+      if (Math.abs(along) < 4) return
+      dragged = true
+      clearTimeout(removal)
+      card.setPointerCapture(event.pointerId)
+      card.classList.remove("settling")
+      card.classList.add("dragging")
+    }
+    const elapsed = event.timeStamp - pressed.lastAt
+    if (elapsed > 0) pressed.speed = ((event.clientX - pressed.lastX) * outward) / elapsed
+    pressed.lastX = event.clientX
+    pressed.lastAt = event.timeStamp
+    // Held back when pulled the other way, toward the page, where it doesn't leave
+    const moved = along > 0 ? along : along / 4
+    card.style.transform = `translateX(${moved * outward}px)`
+    card.style.opacity = String(1 - Math.min(Math.max(along, 0) / 240, 0.6))
+  })
+  const release = (event: PointerEvent) => {
+    if (pressed === null || event.pointerId !== pressed.pointerId) return
+    const along = (event.clientX - pressed.startX) * outward
+    // Held still before being let go, it wasn't flicked
+    const speed = event.timeStamp - pressed.lastAt < 100 ? pressed.speed : 0
+    pressed = null
+    if (!dragged) return
+    if (along >= swipedAwayPx || (along > 0 && speed >= flickedAwayPxPerMs)) {
+      leave(180)
+      return
+    }
+    card.style.removeProperty("transform")
+    card.style.removeProperty("opacity")
+    card.classList.remove("dragging")
+    card.classList.add("settling")
+    removal = setTimeout(() => leave(leaveMs), stayMs)
+  }
+  card.addEventListener("pointerup", release)
+  card.addEventListener("pointercancel", release)
+  // A drag ends in a click where it was let go, which mustn't press the notice or its button
+  card.addEventListener(
+    "click",
+    (event) => {
+      if (!dragged) return
+      event.stopPropagation()
+      event.preventDefault()
+    },
+    { capture: true },
+  )
 }

@@ -12,7 +12,13 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 ## English
 
-Pressing Enter right after opening the Command Palette opens the chosen result sooner, and Katip's notices are no longer mirrored on websites written right to left.
+Katip's notices can now be swiped away, and pressing Enter right after opening the Command Palette opens the chosen result sooner.
+
+### 🚀 New
+
+#### Swipe to dismiss notices
+
+Notices that Katip shows on a page, like the one after copying a URL, used to stay until they went away on their own a few seconds later. You can now dismiss one right away by dragging it with the mouse toward the edge it came in from.
 
 ### ✨ Improved
 
@@ -28,7 +34,13 @@ On websites written right to left, such as Arabic or Hebrew ones, notices like t
 
 ## 日本語
 
-コマンドパレットを開いてすぐに Enter を押したときの待ち時間を短くし、右から左に書くサイトで Katip の通知が左右逆に表示される問題を直しました。
+Katip の通知をスワイプで消せるようにし、コマンドパレットを開いてすぐに Enter を押したときの待ち時間を短くしました。
+
+### 🚀 新機能
+
+#### 通知をスワイプして消す機能
+
+URL をコピーしたときなどにページに出る Katip の通知は、数秒たって自然に消えるまで待つしかありませんでした。通知を、出てきた画面の端の方へマウスでドラッグすると、すぐに消せるようになりました。
 
 ### ✨ 改善
 

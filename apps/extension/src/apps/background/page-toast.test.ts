@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { type PageNotice, showPageToast } from "./page-toast"
 
 const inEnglish = { lang: "en", dir: "ltr" } as const
@@ -201,5 +201,158 @@ describe("showPageToast with a page to share", () => {
     vi.advanceTimersByTime(4_000)
 
     expect(shownNotices().length).toBe(1)
+  })
+})
+
+describe("showPageToast swiped", () => {
+  // jsdom has no pointer capture, which only keeps the pointer's events coming to the notice
+  beforeEach(() => {
+    Element.prototype.setPointerCapture = () => undefined
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, "setPointerCapture")
+  })
+
+  /** Presses on the notice, moves the pointer by each of `moves` in turn, `msBetween` apart, and lets go. */
+  const swipe = (card: HTMLElement, moves: ReadonlyArray<number>, msBetween: number) => {
+    const at = (type: string, x: number) =>
+      card.dispatchEvent(
+        new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, bubbles: true }),
+      )
+    at("pointerdown", 300)
+    for (const moved of moves) {
+      vi.advanceTimersByTime(msBetween)
+      at("pointermove", 300 + moved)
+    }
+    at("pointerup", 300 + (moves.at(-1) ?? 0))
+  }
+
+  const swipeShown = (moves: ReadonlyArray<number>, msBetween: number) => {
+    const [card] = cardsShown()
+    if (card !== undefined) swipe(card, moves, msBetween)
+  }
+
+  it("toward the side it came in from, leaves at once", () => {
+    vi.useFakeTimers()
+    showPageToast({ ...inEnglish, tone: "Done", title: "Copied URL" })
+
+    swipeShown([40, 80], 100)
+    vi.advanceTimersByTime(200)
+
+    expect(shownNotices().length).toBe(0)
+  })
+
+  it("flicked toward that side, leaves though it moved only a little", () => {
+    vi.useFakeTimers()
+    showPageToast({ ...inEnglish, tone: "Done", title: "Copied URL" })
+
+    swipeShown([10, 30], 10)
+    vi.advanceTimersByTime(200)
+
+    expect(shownNotices().length).toBe(0)
+  })
+
+  it("flicked, then held still before being let go, doesn't leave", () => {
+    vi.useFakeTimers()
+    showPageToast({ ...inEnglish, tone: "Done", title: "Copied URL" })
+    const [card] = cardsShown()
+
+    if (card !== undefined) {
+      const at = (type: string, x: number) =>
+        card.dispatchEvent(
+          new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, bubbles: true }),
+        )
+      at("pointerdown", 300)
+      vi.advanceTimersByTime(10)
+      at("pointermove", 310)
+      vi.advanceTimersByTime(10)
+      at("pointermove", 330)
+      vi.advanceTimersByTime(300)
+      at("pointerup", 330)
+    }
+    vi.advanceTimersByTime(500)
+
+    expect(shownNotices().length).toBe(1)
+  })
+
+  it("let go slowly before it has moved far, stays its usual time from then on", () => {
+    vi.useFakeTimers()
+    showPageToast({ ...inEnglish, tone: "Done", title: "Copied URL" })
+
+    swipeShown([10, 30], 200)
+    vi.advanceTimersByTime(2_000)
+    const shownAfterAWhile = shownNotices().length
+    vi.advanceTimersByTime(1_000)
+
+    expect([shownAfterAWhile, shownNotices().length]).toStrictEqual([1, 0])
+  })
+
+  it("toward the page, doesn't leave", () => {
+    vi.useFakeTimers()
+    showPageToast({ ...inEnglish, tone: "Done", title: "Copied URL" })
+
+    swipeShown([-40, -120], 100)
+    vi.advanceTimersByTime(500)
+
+    expect(shownNotices().length).toBe(1)
+  })
+
+  it("in a language written right to left, leaves when swiped to the left, the side it came in from", () => {
+    vi.useFakeTimers()
+    showPageToast({ lang: "ar", dir: "rtl", tone: "Done", title: "Copied URL" })
+
+    swipeShown([-40, -80], 100)
+    vi.advanceTimersByTime(200)
+
+    expect(shownNotices().length).toBe(0)
+  })
+
+  it("doesn't press the notice where the swipe is let go", () => {
+    vi.useFakeTimers()
+    const posted: unknown[] = []
+    vi.stubGlobal("chrome", {
+      runtime: { connect: () => ({ postMessage: (message: unknown) => posted.push(message) }) },
+    })
+    showPageToast({
+      ...inEnglish,
+      tone: "Opened",
+      title: "Opened in a new tab",
+      action: {
+        _tag: "Post",
+        portName: "katip/page-notice",
+        message: { _tag: "SwitchToTab", tabId: 7 },
+      },
+    })
+    const [card] = cardsShown()
+
+    if (card !== undefined) swipe(card, [10, 30], 200)
+    card?.click()
+
+    expect([posted, shownNotices().length]).toStrictEqual([[], 1])
+  })
+
+  it("doesn't press the share button where the swipe is let go", () => {
+    vi.useFakeTimers()
+    const shared: unknown[] = []
+    vi.stubGlobal("navigator", {
+      share: (data: ShareData) => {
+        shared.push(data)
+        return Promise.resolve()
+      },
+      canShare: () => true,
+    })
+    showPageToast({
+      ...inEnglish,
+      tone: "Done",
+      title: "Copied URL",
+      action: { _tag: "Share", label: "Share", title: "Docs", url: "https://a.example/docs" },
+    })
+    const [card] = cardsShown()
+
+    if (card !== undefined) swipe(card, [10, 30], 200)
+    card?.querySelector<HTMLButtonElement>("button.share")?.click()
+
+    expect([shared, shownNotices().length]).toStrictEqual([[], 1])
   })
 })
