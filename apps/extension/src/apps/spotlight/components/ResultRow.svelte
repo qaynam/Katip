@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { SpotlightMessageKey, Translator } from "#modules/i18n"
-  import type { SpotlightResult } from "#protocol"
+  import type { SpotlightResult, SpotlightTarget } from "#protocol"
   import type { FaviconResolver } from "../logic/favicon"
+  import { markedDetail, markedPieces } from "../logic/marked-text"
   import { displayOf } from "../logic/result-display"
   import ResultIcon from "./ResultIcon.svelte"
 
@@ -14,6 +15,13 @@
     translator: Translator<SpotlightMessageKey>
     /** Whether to show the kind at the right end. Hidden when every row is known to be one kind. */
     showsKind?: boolean
+    /**
+     * What the results were found for, as `searchTerms` makes it ready, marked in the title and the
+     * address as the browser's address bar marks it.
+     */
+    terms?: ReadonlyArray<string>
+    /** Where a URL chosen opens. */
+    target?: SpotlightTarget
     faviconUrl: FaviconResolver
     onchoose: () => void
     /** Called when the mouse points at the row, to move the selection to it. */
@@ -27,11 +35,15 @@
     now,
     translator,
     showsKind = true,
+    terms = [],
+    target = "NewTab",
     faviconUrl,
     onchoose,
     onpoint,
   }: Props = $props()
-  const display = $derived(displayOf(result, now, translator))
+  const display = $derived(displayOf(result, now, translator, target))
+  const titlePieces = $derived(markedPieces(display.title, display.marksTitle ? terms : []))
+  const detailPieces = $derived(markedDetail(display.detailParts, terms))
 </script>
 
 <!-- The keyboard works from the input through aria-activedescendant, so pressing a row must not
@@ -50,9 +62,16 @@
 >
   <ResultIcon icon={display.icon} {faviconUrl} />
   <span class="text">
-    <span class="title">{display.title}</span>
+    <!-- Each piece on the same line as the next: whitespace between them would show as spaces -->
+    <span class="title"
+      >{#each titlePieces as piece, index (index)}{#if piece.isMarked}<b>{piece.text}</b
+          >{:else}{piece.text}{/if}{/each}</span
+    >
     {#if display.detail !== ""}
-      <span class="detail">{display.detail}</span>
+      <span class="detail"
+        >{#each detailPieces as piece, index (index)}{#if piece.isMarked}<b>{piece.text}</b
+            >{:else}{piece.text}{/if}{/each}</span
+      >
     {/if}
   </span>
   {#if showsKind}
@@ -100,14 +119,24 @@
     white-space: nowrap;
   }
 
+  /* Regular, with what was typed in bold, as the browser's address bar shows its suggestions */
   .title {
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 400;
+  }
+
+  .title b {
+    font-weight: 700;
   }
 
   .detail {
     color: var(--text-muted);
     font-size: 12px;
+  }
+
+  .detail b {
+    color: var(--text);
+    font-weight: 600;
   }
 
   .kind {

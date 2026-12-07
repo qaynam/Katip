@@ -41,6 +41,7 @@ export const spotlight = {
   "spotlight.detail.switchToSpace": "Switch to this Space",
   "spotlight.detail.splitView": "Split View",
   "spotlight.detail.openInNewTab": "Open in a new tab",
+  "spotlight.detail.openInThisTab": "Open in this tab",
   "spotlight.detail.searchTheWeb": "Search with your default search engine",
   "spotlight.detail.searchSite": "Search {site}",
   "spotlight.detail.openSite": "Open {site}",

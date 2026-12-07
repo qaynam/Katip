@@ -42,6 +42,7 @@ export const spotlight: CatalogSection<"spotlight"> = {
   "spotlight.detail.switchToSpace": "Cambiar a este espacio",
   "spotlight.detail.splitView": "Vista dividida",
   "spotlight.detail.openInNewTab": "Abrir en una pestaña nueva",
+  "spotlight.detail.openInThisTab": "Abrir en esta pestaña",
   "spotlight.detail.searchTheWeb": "Buscar con tu buscador predeterminado",
   "spotlight.detail.searchSite": "Buscar en {site}",
   "spotlight.detail.openSite": "Abrir {site}",

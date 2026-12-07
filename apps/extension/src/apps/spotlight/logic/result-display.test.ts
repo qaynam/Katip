@@ -154,6 +154,8 @@ describe("a bookmark's display", () => {
   })
 })
 
+const webSearchResult: SpotlightResult = { _tag: "SearchWeb", query: "post" }
+
 describe("a history page's display", () => {
   const history = (title: string, daysAgo: number): SpotlightResult => ({
     _tag: "History",
@@ -164,6 +166,38 @@ describe("a history page's display", () => {
 
   it("details the URL and how long ago it was last visited", () => {
     expect(display(history("Post", 3)).detail).toBe("blog.example/posts/1 · 3 days ago")
+  })
+
+  it("details the URL with its escaped letters as the letters, telling the URL apart", () => {
+    const shown = display({
+      _tag: "History",
+      title: "Amazon.co.jp : シアトル 豆",
+      url: "https://www.amazon.co.jp/s?k=%E8%B1%86",
+      lastVisitedAt: NOW - 3 * DAY,
+    })
+
+    expect(shown.detailParts).toStrictEqual([
+      { text: "amazon.co.jp/s?k=豆", isAddress: true },
+      { text: "3 days ago", isAddress: false },
+    ])
+  })
+
+  it("marks what was typed in its title, as one found by it", () => {
+    expect([
+      display(history("Post", 3)).marksTitle,
+      display(webSearchResult).marksTitle,
+    ]).toStrictEqual([true, false])
+  })
+
+  it("shows a URL sent as the title of a page without a name as listed", () => {
+    expect(
+      display({
+        _tag: "History",
+        title: "https://www.amazon.co.jp/s?k=%E8%B1%86",
+        url: "https://www.amazon.co.jp/s?k=%E8%B1%86",
+        lastVisitedAt: NOW,
+      }).title,
+    ).toBe("amazon.co.jp/s?k=豆")
   })
 
   it("takes the URL as the title of a page without a name", () => {
@@ -417,6 +451,20 @@ describe("opening a URL and searching the web", () => {
     const shown = display({ _tag: "OpenUrl", url: "https://example.com" })
 
     expect([shown.title, shown.kindLabel]).toStrictEqual(["https://example.com", "Open"])
+  })
+
+  it("opening a URL says it opens in a new tab, or in this tab while an address is edited", () => {
+    expect(
+      (["NewTab", "CurrentTab"] as const).map(
+        (target) =>
+          displayOf(
+            { _tag: "OpenUrl", url: "https://example.com" },
+            NOW,
+            makeTranslator("en"),
+            target,
+          ).detail,
+      ),
+    ).toStrictEqual(["Open in a new tab", "Open in this tab"])
   })
 
   it("searching the web takes the query as the title and is of the web search kind", () => {

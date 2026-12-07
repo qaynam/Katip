@@ -5,6 +5,7 @@ import {
   searchableTitle,
   searchableUrl,
   searchTerms,
+  termRangesIn,
   typoMatcherFor,
 } from "./search-text"
 
@@ -117,5 +118,34 @@ describe("typo matcher", () => {
 
   it("is none for a term longer than the approximate search holds", () => {
     expect(Option.isNone(typoMatcherFor("a".repeat(32)))).toBe(true)
+  })
+})
+
+describe("where terms occur in a text", () => {
+  const marked = (text: string, input: string) =>
+    termRangesIn(text, searchTerms(input)).map(([start, end]) => text.slice(start, end))
+
+  it("finds each term wherever it occurs, whatever the case", () => {
+    expect(marked("Amazon Prime – amazon.co.jp", "AMA")).toStrictEqual(["Ama", "ama"])
+  })
+
+  it("finds every term typed", () => {
+    expect(marked("Google Docs – Design review", "docs rev")).toStrictEqual(["Docs", "rev"])
+  })
+
+  it("joins terms that overlap or meet into one stretch", () => {
+    expect(marked("katip extension", "kat tip ext")).toStrictEqual(["katip", "ext"])
+  })
+
+  it("finds a term typed in half-width letters in a full-width title, giving the title's own characters", () => {
+    expect(marked("ＧｉｔＨｕｂ の使い方", "github")).toStrictEqual(["ＧｉｔＨｕｂ"])
+  })
+
+  it("finds a term in a title outside the Latin letters", () => {
+    expect(marked("Amazon | コーヒー豆 深煎り", "コーヒー")).toStrictEqual(["コーヒー"])
+  })
+
+  it("finds nothing for no terms", () => {
+    expect(termRangesIn("Amazon", [])).toStrictEqual([])
   })
 })

@@ -249,6 +249,39 @@ describe("typing", () => {
     expect(optionNames()).toHaveLength(1)
   })
 
+  it("marks what was typed in the titles of what it found, though not in a web search's", async () => {
+    const { input } = renderSpotlight({
+      respond: (query) => (query === "" ? [] : [tab(1, "Mail"), webSearch(query)]),
+    })
+
+    await type(input, "ma")
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("option")
+          .map((option) => [...option.querySelectorAll("b")].map((b) => b.textContent)),
+      ).toStrictEqual([["Ma"], []]),
+    )
+  })
+
+  it("keeps marking what the results shown were found for until the next ones come", async () => {
+    const { input, connection } = renderSpotlight()
+    await connection.answer("", [])
+
+    await type(input, "ma")
+    await connection.answer("ma", [tab(1, "Mail")])
+    await settle()
+    await type(input, "mai")
+    await settle()
+
+    expect(
+      screen
+        .getAllByRole("option")
+        .map((option) => [...option.querySelectorAll("b")].map((b) => b.textContent)),
+    ).toStrictEqual([["Ma"]])
+  })
+
   it("with an empty query and nothing to list, says there are no recent tabs", async () => {
     renderSpotlight({ respond: () => [] })
 
@@ -1016,27 +1049,36 @@ describe("editing an address", () => {
   it("fills in the rest of the top result's address after what's typed, selected", async () => {
     const { input } = renderEditingAddress({ respond: respondWithContactPage })
 
-    await typeAtEnd(input, "local")
+    await typeAtEnd(input, "localhost:2100/h")
     await settle()
 
     expect(fieldOf(input)).toStrictEqual({
       text: "localhost:2100/help/contact",
-      selected: "host:2100/help/contact",
+      selected: "elp/contact",
     })
+  })
+
+  it("fills in only the host while what's typed is part of it, as the browser's address bar does", async () => {
+    const { input } = renderEditingAddress({ respond: respondWithContactPage })
+
+    await typeAtEnd(input, "local")
+    await settle()
+
+    expect(fieldOf(input)).toStrictEqual({ text: "localhost:2100", selected: "host:2100" })
   })
 
   it("keeps it filled in as what's typed follows it, before the answer comes", async () => {
     const { connection, input } = renderEditingAddress()
-    await typeAtEnd(input, "local")
-    await connection.answer("local", [contactPage])
+    await typeAtEnd(input, "localhost:2100/h")
+    await connection.answer("localhost:2100/h", [contactPage])
     await settle()
 
-    await typeAtEnd(input, "localh")
+    await typeAtEnd(input, "localhost:2100/he")
     await tick()
 
     expect(fieldOf(input)).toStrictEqual({
       text: "localhost:2100/help/contact",
-      selected: "ost:2100/help/contact",
+      selected: "lp/contact",
     })
   })
 
@@ -1053,7 +1095,7 @@ describe("editing an address", () => {
 
   it("searches for what's typed, and opens the top result with Enter", async () => {
     const { connection, input } = renderEditingAddress({ respond: respondWithContactPage })
-    await typeAtEnd(input, "local")
+    await typeAtEnd(input, "localhost:2100/h")
     await settle()
 
     await fireEvent.keyDown(window, { key: "Enter" })
@@ -1062,12 +1104,29 @@ describe("editing an address", () => {
     expect({
       searched: connection.searches.at(-1)?.query,
       chosen: connection.chosen,
-    }).toStrictEqual({ searched: "local", chosen: [contactPage] })
+    }).toStrictEqual({ searched: "localhost:2100/h", chosen: [contactPage] })
+  })
+
+  it("opens the first page of the site whose host it filled in with Enter, listed at the top", async () => {
+    const { connection, input } = renderEditingAddress({ respond: respondWithContactPage })
+    await typeAtEnd(input, "local")
+    await settle()
+
+    await fireEvent.keyDown(window, { key: "Enter" })
+    await settle()
+
+    expect({
+      top: screen.getAllByRole("option")[0]?.textContent,
+      chosen: connection.chosen,
+    }).toStrictEqual({
+      top: expect.stringContaining("Open in this tab"),
+      chosen: [{ _tag: "OpenUrl", url: "http://localhost:2100/" }],
+    })
   })
 
   it("shows the address of a result chosen with the arrow keys, the caret after it", async () => {
     const { input } = renderEditingAddress({ respond: respondWithClaude })
-    await typeAtEnd(input, "local")
+    await typeAtEnd(input, "localhost:2100/h")
     await settle()
 
     await fireEvent.keyDown(window, { key: "ArrowDown" })
@@ -1082,7 +1141,7 @@ describe("editing an address", () => {
 
   it("fills in the rest of the top result's address again, selected, once back on it", async () => {
     const { input } = renderEditingAddress({ respond: respondWithClaude })
-    await typeAtEnd(input, "local")
+    await typeAtEnd(input, "localhost:2100/h")
     await settle()
 
     await fireEvent.keyDown(window, { key: "ArrowDown" })
@@ -1091,7 +1150,7 @@ describe("editing an address", () => {
 
     expect(fieldOf(input)).toStrictEqual({
       text: "localhost:2100/help/contact",
-      selected: "host:2100/help/contact",
+      selected: "elp/contact",
     })
   })
 

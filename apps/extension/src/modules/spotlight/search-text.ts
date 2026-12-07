@@ -1,10 +1,12 @@
-import { Array, Option, pipe } from "effect"
+import { Array, Option, Order, pipe } from "effect"
 import { asearch, MAX_PATTERN_LENGTH } from "#modules/asearch"
 
 export type MatchStrength = "Exact" | "Prefix" | "WordStart" | "Substring"
 
-const normalize = (text: string): string =>
-  text.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim()
+// Whatever the case and the width of the characters, as typing doesn't say either
+const folded = (text: string): string => text.normalize("NFKC").toLocaleLowerCase()
+
+const normalize = (text: string): string => folded(text).replace(/\s+/g, " ").trim()
 
 /** The input split at whitespace into terms ready for matching. Empty for a blank input. */
 export const searchTerms = (input: string): ReadonlyArray<string> =>
@@ -30,6 +32,55 @@ const occurrencesOf = (text: string, term: string): ReadonlyArray<number> =>
   Array.unfold(text.indexOf(term), (index) =>
     index === -1 ? Option.none() : Option.some([index, text.indexOf(term, index + 1)] as const),
   )
+
+/** A stretch of a text, from `start` up to but not including `end`, as indexes into the text. */
+export type TextRange = readonly [start: number, end: number]
+
+const joinedRanges = (ranges: ReadonlyArray<TextRange>): ReadonlyArray<TextRange> =>
+  Array.sort(
+    ranges,
+    Order.mapInput(Order.Number, ([start]: TextRange) => start),
+  ).reduce<Array<TextRange>>((joined, range) => {
+    const last = joined.at(-1)
+    if (last === undefined || range[0] > last[1]) return [...joined, range]
+    return [...joined.slice(0, -1), [last[0], Math.max(last[1], range[1])]]
+  }, [])
+
+/**
+ * Where any of `terms`, made ready as {@link searchTerms} makes them, occurs in `text`, matched
+ * whatever the case and the width of the characters. In order, with stretches that overlap or meet
+ * joined into one.
+ */
+export const termRangesIn = (
+  text: string,
+  terms: ReadonlyArray<string>,
+): ReadonlyArray<TextRange> => {
+  // Made ready a character at a time, so that each character of the ready text is known to come
+  // from one of `text`'s: made ready, one character can become several, as ﬁ becomes fi
+  let ready = ""
+  const startsIn: Array<number> = []
+  const endsIn: Array<number> = []
+  let at = 0
+  for (const character of text) {
+    const made = folded(character)
+    ready += made
+    for (let unit = 0; unit < made.length; unit++) {
+      startsIn.push(at)
+      endsIn.push(at + character.length)
+    }
+    at += character.length
+  }
+  return joinedRanges(
+    terms
+      .filter((term) => term !== "")
+      .flatMap((term) =>
+        occurrencesOf(ready, term).map((index): TextRange => [
+          startsIn[index] ?? 0,
+          endsIn[index + term.length - 1] ?? 0,
+        ]),
+      ),
+  )
+}
 
 const isWordStart = (text: string, index: number) =>
   index === 0 || !isWordCharacter(text.charAt(index - 1))

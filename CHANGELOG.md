@@ -8,6 +8,72 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 各言語の冒頭にそのバージョンの要約を 1 文で記載し、その下に変更内容を「新機能」「改善」「修正」に分類して、変更ごとに短い見出しを付けて説明します。
 
+## Unreleased
+
+## English
+
+A web search from the Command Palette now opens its new tab sooner, and the Command Palette works more like the browser's address bar, with web search right after the top result, matching text in bold, readable addresses, and completion up to the site name.
+
+### ✨ Improved
+
+#### Faster web search from the Command Palette
+
+A web search in a new tab kept the Command Palette open until the search engine responded. The new tab now opens right away and loads the results; in a test with a search engine that responds in 150 ms, the time from pressing Enter to the tab appearing went from 201 ms to 46 ms (median), a reduction of over 70%.
+
+#### Web search right after the top result
+
+When what you typed matched a tab or page, web search came last in the Command Palette. It now comes right after the top result, as in the browser's address bar.
+
+#### Matching text shown in bold in results
+
+Results did not show where their titles and addresses matched what you typed. Titles now appear in regular weight with the matching parts in bold, and the matching parts of addresses stand out too.
+
+#### Readable addresses with non-Latin characters
+
+Addresses with Japanese or other non-Latin characters were displayed as codes such as `%E3%82%B3`. They now show the actual characters, as the browser's address bar does.
+
+#### Address completion up to the site name
+
+When editing the current tab's address in the Command Palette, typing the start of a site name filled in the whole address of the top result, such as `amazon.co.jp/ref=nav_logo`. It now fills in only the site name, such as `amazon.co.jp`, and Enter opens that site's home page, as in the browser's address bar.
+
+### 🐛 Fixed
+
+#### Label for typed addresses while editing the current tab's address
+
+While editing the current tab's address, a typed address was labeled “Open in a new tab”, even though it opened in the current tab. It is now labeled “Open in this tab”.
+
+## 日本語
+
+コマンドパレットからの Web 検索で新しいタブがすぐに開くようにし、Web 検索の位置、一致した部分の太字表示、日本語などを含むアドレスの表示、アドレス編集時の補完をブラウザのアドレスバーに合わせました。
+
+### ✨ 改善
+
+#### コマンドパレットからの Web 検索の高速化
+
+新しいタブで Web 検索すると、検索サイトが応答するまでコマンドパレットが閉じませんでした。新しいタブがすぐに開いて結果が読み込まれるようになり、検索サイトの応答に 150 ms かかるテストでは、Enter を押してから新しいタブが表示されるまでの時間が 201 ms から 46 ms（中央値）になり、7 割以上短くなりました。
+
+#### Web 検索の表示位置の変更
+
+入力した文字がタブやページに一致すると、Web 検索は一覧のいちばん下に表示されていました。ブラウザのアドレスバーと同じように、いちばん上の結果のすぐ下に表示するようにしました。
+
+#### 結果の中の一致した部分の太字表示
+
+結果のタイトルやアドレスのどこが入力に一致したのか、見ただけでは分かりませんでした。タイトルは通常の太さで表示して一致した部分だけを太字にし、アドレスでも一致した部分が目立つようにしました。
+
+#### 日本語などを含むアドレスの文字表示
+
+日本語などを含むアドレスが、`%E3%82%B3` のような記号の並びで表示されていました。ブラウザのアドレスバーと同じように、文字のまま表示するようにしました。
+
+#### アドレス編集時の補完範囲の変更
+
+コマンドパレットで現在のタブのアドレスを編集するとき、サイト名の途中まで入力すると、`amazon.co.jp/ref=nav_logo` のように一番上の結果のアドレスが最後まで補われていました。ブラウザのアドレスバーと同じように、`amazon.co.jp` のようにサイト名までを補い、Enter でそのサイトのトップページを開くようにしました。
+
+### 🐛 修正
+
+#### アドレス編集時の開き先の表示
+
+現在のタブのアドレスを編集しているとき、入力したアドレスの行に「新しいタブで開く」と表示されていましたが、実際には現在のタブで開いていました。「このタブで開く」と表示するようにしました。
+
 ## 1.18.0 — 2026-12-05
 
 ## English

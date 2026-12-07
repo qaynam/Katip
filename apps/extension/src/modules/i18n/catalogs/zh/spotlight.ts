@@ -40,6 +40,7 @@ export const spotlight: CatalogSection<"spotlight"> = {
   "spotlight.detail.switchToSpace": "切换到此空间",
   "spotlight.detail.splitView": "拆分视图",
   "spotlight.detail.openInNewTab": "在新标签页中打开",
+  "spotlight.detail.openInThisTab": "在此标签页中打开",
   "spotlight.detail.searchTheWeb": "使用默认搜索引擎搜索",
   "spotlight.detail.searchSite": "在 {site} 中搜索",
   "spotlight.detail.openSite": "打开 {site}",

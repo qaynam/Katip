@@ -2,7 +2,7 @@ import { Array, Match, Option } from "effect"
 import { inputForTrigger } from "#modules/bangs"
 import type { SpotlightMessageKey, Translator } from "#modules/i18n"
 import { swatchOf } from "#modules/theme"
-import type { SpotlightResult } from "#protocol"
+import type { SpotlightResult, SpotlightTarget } from "#protocol"
 import { type ActionGlyph, actionGlyphOf } from "./action-glyph"
 import { hostOf, readableUrl } from "./readable-url"
 import { relativeTimeLabel } from "./relative-time"
@@ -18,18 +18,43 @@ export type ResultIcon =
   | { readonly _tag: "Search" }
   | { readonly _tag: "Glyph"; readonly glyph: ActionGlyph }
 
+/** A piece of the line under a result's title, which shows its pieces joined by a dot. */
+export interface DetailPart {
+  readonly text: string
+  /** Whether it is the result's address, where what was typed is marked as in the title. */
+  readonly isAddress: boolean
+}
+
 export interface ResultDisplay {
   readonly title: string
+  /**
+   * Whether what was typed is marked in the title, as in a result found by its title. Not in one
+   * whose title is what was typed, such as a web search, where all of it would be marked.
+   */
+  readonly marksTitle: boolean
   /** The line under the title. */
   readonly detail: string
+  /** The line under the title, in the pieces it's joined from. */
+  readonly detailParts: ReadonlyArray<DetailPart>
   readonly kindLabel: string
   readonly icon: ResultIcon
   /** The keys assigned to a command, as written for display. null unless a command has keys. */
   readonly shortcut: string | null
 }
 
-const joinDetail = (parts: ReadonlyArray<string | null>) =>
-  parts.filter((part): part is string => part !== null && part !== "").join(" · ")
+const addressPart = (url: string): DetailPart => ({ text: readableUrl(url), isAddress: true })
+
+// The pieces missing or empty are left out
+const detailOf = (
+  parts: ReadonlyArray<DetailPart | string | null>,
+): Pick<ResultDisplay, "detail" | "detailParts"> => {
+  const detailParts = parts.flatMap((part): ReadonlyArray<DetailPart> => {
+    if (part === null) return []
+    const piece = typeof part === "string" ? { text: part, isAddress: false } : part
+    return piece.text === "" ? [] : [piece]
+  })
+  return { detail: detailParts.map((part) => part.text).join(" · "), detailParts }
+}
 
 const favicon = (pageUrl: string, title: string, favIconUrl: string | null = null): ResultIcon => ({
   _tag: "Favicon",
@@ -38,8 +63,18 @@ const favicon = (pageUrl: string, title: string, favIconUrl: string | null = nul
   title,
 })
 
-const withoutShortcut = (display: Omit<ResultDisplay, "shortcut">): ResultDisplay => ({
+/** A result found by matching what was typed, without keys of its own. */
+const found = (display: Omit<ResultDisplay, "marksTitle" | "shortcut">): ResultDisplay => ({
   ...display,
+  marksTitle: true,
+  shortcut: null,
+})
+
+const withoutShortcut = (
+  display: Omit<ResultDisplay, "marksTitle" | "shortcut">,
+): ResultDisplay => ({
+  ...display,
+  marksTitle: false,
   shortcut: null,
 })
 
@@ -59,18 +94,22 @@ const kindLabels = {
   SearchWeb: "spotlight.kind.searchWeb",
 } as const satisfies Record<SpotlightResult["_tag"], SpotlightMessageKey>
 
-const titleOrUrl = (title: string, url: string) => (title.trim() === "" ? readableUrl(url) : title)
+// A page without a name of its own comes with its URL in place of one
+const titleOrUrl = (title: string, url: string) =>
+  title.trim() === "" || title === url ? readableUrl(url) : title
 
 const neutralSwatch = swatchOf({ hue: 0, chroma: 0 })
 
 /**
  * @param now - The time a history page's "days ago" counts from, in epoch milliseconds.
  * @param translator - The language of the detail and kind. Titles show as the background sent them.
+ * @param target - Where a URL chosen opens, as the detail of opening one says.
  */
 export const displayOf = (
   result: SpotlightResult,
   now: number,
   translator: Translator<SpotlightMessageKey>,
+  target: SpotlightTarget = "NewTab",
 ): ResultDisplay => {
   const { t } = translator
   const kindLabel = t(kindLabels[result._tag])
@@ -82,41 +121,41 @@ export const displayOf = (
       : (tab.spaceName ?? t("spotlight.detail.notInSpace"))
   return Match.valueTags(result, {
     OpenTab: (tab) =>
-      withoutShortcut({
+      found({
         title: tab.title,
-        detail: joinDetail([
+        ...detailOf([
           placeOfTab(tab),
           tab.isInOtherWindow ? t("spotlight.detail.otherWindow") : null,
-          readableUrl(tab.url),
+          addressPart(tab.url),
         ]),
         kindLabel,
         icon: favicon(tab.url, tab.title, tab.favIconUrl),
       }),
     Pin: (pin) =>
-      withoutShortcut({
+      found({
         title: pin.title,
-        detail: joinDetail([
+        ...detailOf([
           [pin.spaceName, ...pin.folderPath].join(" › "),
-          pin.isSplit ? t("spotlight.detail.splitView") : readableUrl(pin.url),
+          pin.isSplit ? t("spotlight.detail.splitView") : addressPart(pin.url),
         ]),
         kindLabel,
         icon: favicon(pin.url, pin.title),
       }),
     Favorite: (favorite) => {
       const title = titleOrUrl(favorite.title, favorite.url)
-      return withoutShortcut({
+      return found({
         title,
-        detail: joinDetail([favoritesOf(favorite.spaceName), readableUrl(favorite.url)]),
+        ...detailOf([favoritesOf(favorite.spaceName), addressPart(favorite.url)]),
         kindLabel,
         icon: favicon(favorite.url, title),
       })
     },
     Space: (space) =>
-      withoutShortcut({
+      found({
         title: space.name,
-        detail: space.isActive
-          ? t("spotlight.detail.currentSpace")
-          : t("spotlight.detail.switchToSpace"),
+        ...detailOf([
+          space.isActive ? t("spotlight.detail.currentSpace") : t("spotlight.detail.switchToSpace"),
+        ]),
         kindLabel,
         icon: {
           _tag: "Swatch",
@@ -128,19 +167,19 @@ export const displayOf = (
       }),
     Bookmark: (bookmark) => {
       const title = titleOrUrl(bookmark.title, bookmark.url)
-      return withoutShortcut({
+      return found({
         title,
-        detail: readableUrl(bookmark.url),
+        ...detailOf([addressPart(bookmark.url)]),
         kindLabel,
         icon: favicon(bookmark.url, title),
       })
     },
     History: (page) => {
       const title = titleOrUrl(page.title, page.url)
-      return withoutShortcut({
+      return found({
         title,
-        detail: joinDetail([
-          readableUrl(page.url),
+        ...detailOf([
+          addressPart(page.url),
           relativeTimeLabel(page.lastVisitedAt, now, translator),
         ]),
         kindLabel,
@@ -149,60 +188,70 @@ export const displayOf = (
     },
     Action: (command): ResultDisplay => ({
       title: command.title,
-      detail: "",
+      marksTitle: true,
+      ...detailOf([]),
       kindLabel,
       icon: { _tag: "Glyph", glyph: actionGlyphOf(command.action) },
       shortcut: command.shortcut,
     }),
     SiteCommand: (command) =>
-      withoutShortcut({
+      found({
         title: command.title,
         // A command that searches has %s in its URL, which says nothing to the reader; its host
         // and keyword do
-        detail: command.searches
-          ? joinDetail([
-              command.keyword === null ? null : `!${command.keyword}`,
-              Option.getOrNull(hostOf(command.iconPageUrl)),
-            ])
-          : readableUrl(command.url),
+        ...detailOf(
+          command.searches
+            ? [
+                command.keyword === null ? null : `!${command.keyword}`,
+                Option.getOrNull(hostOf(command.iconPageUrl)),
+              ]
+            : [addressPart(command.url)],
+        ),
         kindLabel,
         icon: favicon(command.iconPageUrl, command.title),
       }),
     SiteSearch: (search) =>
       withoutShortcut({
         title: search.query === "" ? search.siteName : search.query,
-        detail:
+        ...detailOf([
           search.query === ""
             ? t("spotlight.detail.openSite", { site: search.siteName })
             : t("spotlight.detail.searchSite", { site: search.siteName }),
+        ]),
         kindLabel,
         icon: favicon(search.iconPageUrl, search.siteName),
       }),
     BangSuggestion: (suggestion) =>
       withoutShortcut({
         title: suggestion.siteName,
-        detail: `!${suggestion.trigger}`,
+        ...detailOf([`!${suggestion.trigger}`]),
         kindLabel,
         icon: favicon(suggestion.iconPageUrl, suggestion.siteName),
       }),
     TurnOnHistorySearch: () =>
       withoutShortcut({
         title: t("spotlight.historyOff.title"),
-        detail: t("spotlight.historyOff.detail"),
+        ...detailOf([t("spotlight.historyOff.detail")]),
         kindLabel,
         icon: { _tag: "Glyph", glyph: "settings" },
       }),
     OpenUrl: ({ url }) =>
       withoutShortcut({
         title: url,
-        detail: t("spotlight.detail.openInNewTab"),
+        ...detailOf([
+          t(
+            target === "CurrentTab"
+              ? "spotlight.detail.openInThisTab"
+              : "spotlight.detail.openInNewTab",
+          ),
+        ]),
         kindLabel,
         icon: favicon(url, url),
       }),
     SearchWeb: ({ query }) =>
       withoutShortcut({
         title: query,
-        detail: t("spotlight.detail.searchTheWeb"),
+        ...detailOf([t("spotlight.detail.searchTheWeb")]),
         kindLabel,
         icon: { _tag: "Search" },
       }),

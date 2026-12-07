@@ -4,6 +4,7 @@
   import {
     SPOTLIGHT_LAYOUTS,
     SPOTLIGHT_SEARCH_HEIGHT,
+    searchTerms,
     type SpotlightSize,
   } from "#modules/spotlight"
   import type { ColorScheme, SpaceTheme } from "#modules/theme"
@@ -13,7 +14,7 @@
   import ResultRow from "./components/ResultRow.svelte"
   import SearchGlyph from "./components/SearchGlyph.svelte"
   import type { SearchResponse, SpotlightConnection } from "./connection/spotlight-connection"
-  import { addressCompletionOf, fieldTextOf } from "./logic/address-completion"
+  import { addressSuggestionOf, fieldTextOf } from "./logic/address-completion"
   import { spotlightAppearance } from "./logic/appearance"
   import type { FaviconResolver } from "./logic/favicon"
   import {
@@ -174,6 +175,10 @@
     return selected === undefined || bangMode !== null ? null : bangModeOf(selected)
   })
 
+  // The terms of the text the results shown answer, rather than of what's typed: typed on, the
+  // results would be marked with what they weren't found for until the answer came
+  let answeredTerms: ReadonlyArray<string> = $state([])
+
   // Responses may arrive out of order, and an earlier query's must not overwrite a later one's
   let latestSearch = 0
   let latestSearchSettled = Promise.resolve()
@@ -202,6 +207,8 @@
     }
     notice = null
     respondedAt = Date.now()
+    // A site's mode lists only the site's search, whose title is what was typed
+    answeredTerms = searchMode === "Site" ? [] : searchTerms(text)
     spaceTheme = response.spaceTheme
     selectedIndex = 0
     isSelectedWithKeys = false
@@ -222,14 +229,16 @@
     }
     // In a site's mode only the site's search is offered: the rest of an answer to the usual search
     // matched the bang's text
-    results =
+    const listed =
       bangMode === null
         ? response.results
         : response.results.filter((result) => result._tag === "SiteSearch")
-    completion =
+    const suggestion =
       completesAddress && typedAtEnd && bangMode === null && searchMode === "All" && text === query
-        ? addressCompletionOf(text, results[0])
-        : ""
+        ? addressSuggestionOf(text, listed)
+        : { results: listed, completion: "" }
+    results = suggestion.results
+    completion = suggestion.completion
   }
 
   // The rest of the address becomes part of what's typed, as moving the caret into it implies
@@ -509,6 +518,8 @@
                 now={respondedAt}
                 {translator}
                 showsKind={mode === "All"}
+                terms={answeredTerms}
+                target={completesAddress ? "CurrentTab" : "NewTab"}
                 {faviconUrl}
                 onchoose={() => choose(result)}
                 onpoint={() => {

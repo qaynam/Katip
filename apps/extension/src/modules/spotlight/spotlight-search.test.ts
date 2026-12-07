@@ -346,14 +346,13 @@ describe("with an input", () => {
       ])
     })
 
-    it("come after the candidates when one holds the input as typed", () => {
-      expect(actionsOf(search("chat", [candidate("ChatGPT")]))).toStrictEqual([
-        "ChatGPT",
-        "search chat",
-      ])
+    it("puts the web search second when a candidate holds the input as typed, as the address bar does", () => {
+      expect(
+        actionsOf(search("chat", [candidate("ChatGPT"), candidate("Chat archive")])),
+      ).toStrictEqual(["ChatGPT", "search chat", "Chat archive"])
     })
 
-    it("ends with an entry that searches the web for the input itself", () => {
+    it("searches the web for the input itself", () => {
       const entries = search("  katip extension  ", [candidate("Katip extension design")])
 
       expect(actionsOf(entries)).toStrictEqual(["Katip extension design", "search katip extension"])
@@ -370,18 +369,22 @@ describe("with an input", () => {
 
       expect(actionsOf(entries)).toStrictEqual([
         "open https://example.com",
-        "Example",
         "search https://example.com",
+        "Example",
       ])
     })
 
-    it("for URL-like input without a scheme, puts the open entry after the matches and before the web search", () => {
-      const entries = search("example.com", [candidate("Example", { url: "https://example.com/" })])
+    it("for URL-like input without a scheme, puts the open entry after the matches", () => {
+      const entries = search("example.com", [
+        candidate("Example", { url: "https://example.com/" }),
+        candidate("Example docs", { url: "https://example.com/docs" }),
+      ])
 
       expect(actionsOf(entries)).toStrictEqual([
         "Example",
-        "open https://example.com",
         "search example.com",
+        "Example docs",
+        "open https://example.com",
       ])
     })
 

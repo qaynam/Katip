@@ -252,11 +252,12 @@ const searchSingleKind = <C extends SearchCandidate>(
  * recent use, followed by the Spaces. When they don't fit the limit, the Spaces stay and the least
  * recently used tabs are dropped.
  * With an input, lists the candidates whose title or URL contains every term, strongest match
- * first, and ends with an entry that searches the web for the input. When the input looks like a
- * URL, an entry that opens it is added too: first when the input spells out the scheme, otherwise
- * right after the candidates. When no candidate holds the input as typed, only with a typo
- * forgiven, the entries that open it or search for it come first instead, as in the browser's
- * address bar: what was typed is then more likely meant to be searched for.
+ * first, with an entry that searches the web for the input right after the first entry, as the
+ * browser's address bar puts its search second. When the input looks like a URL, an entry that
+ * opens it is added too: first when the input spells out the scheme, otherwise right after the
+ * candidates. When no candidate holds the input as typed, only with a typo forgiven, the entries
+ * that open it or search for it come first instead, as in the browser's address bar: what was typed
+ * is then more likely meant to be searched for.
  *
  * In `Actions`, returns only the action candidates: all of them in the given order for an empty
  * input, otherwise the matching ones, strongest match first. `History` does the same with the
@@ -289,10 +290,10 @@ export const searchSpotlight = <C extends SearchCandidate>(
   }
   const openUrlFirst = Option.filter(openUrl, ({ hasScheme }) => hasScheme)
   const openUrlLast = Option.filter(openUrl, ({ hasScheme }) => !hasScheme)
-  return [
+  const [first, ...rest] = [
     ...Option.toArray(openUrlFirst).map(({ entry }) => entry),
     ...matches,
     ...Option.toArray(openUrlLast).map(({ entry }) => entry),
-    searchWeb,
   ]
+  return [...(first === undefined ? [] : [first]), searchWeb, ...rest]
 }
