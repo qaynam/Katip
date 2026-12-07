@@ -806,7 +806,7 @@ describe("choosing a Spotlight result", () => {
     ),
   )
 
-  // The search goes on until the test lets its results show, as a real one does over the network
+  // A search whose results never show, as one still going over the network
   const searchingUntilShown = Effect.fnUntraced(function* (callerWindowId: WindowId) {
     const searched = yield* Deferred.make<TabId>()
     const choosing = yield* Effect.gen(function* () {
@@ -823,7 +823,7 @@ describe("choosing a Spotlight result", () => {
   })
 
   it.effect(
-    "a web search's new tab comes to the front only once its results show, after its window",
+    "a web search's new tab starts on a blank page and comes to the front after its window, its results yet to show",
     () =>
       inBackground(
         Effect.gen(function* () {
@@ -832,16 +832,13 @@ describe("choosing a Spotlight result", () => {
           const other = yield* fake.seedWindow({ tabs: [{}] })
           yield* initialize
           yield* (yield* Windows).update(other.windowId, { focused: true })
-          const { tabId, choosing } = yield* searchingUntilShown(windowId)
-
-          yield* TestClock.adjust("1 second")
-          expect((yield* (yield* Tabs).get(tabId)).active).toBe(false)
-
           yield* fake.takeEmittedEvents
-          yield* fake.updatePage(tabId, { url: fakeSearchUrl("effect ts"), status: "loading" })
-          yield* TestClock.adjust("50 millis")
+
+          const { tabId, choosing } = yield* searchingUntilShown(windowId)
           yield* Fiber.join(choosing)
-          expect((yield* (yield* Tabs).get(tabId)).active).toBe(true)
+
+          const tab = yield* (yield* Tabs).get(tabId)
+          expect([tab.url, tab.active]).toStrictEqual([Option.some("about:blank"), true])
           const order = (yield* fake.takeEmittedEvents).flatMap((event) =>
             event._tag === "WindowFocusChanged" || event._tag === "TabActivated"
               ? [event._tag]
@@ -850,22 +847,6 @@ describe("choosing a Spotlight result", () => {
           expect(order).toStrictEqual(["WindowFocusChanged", "TabActivated"])
         }),
       ),
-  )
-
-  it.effect("a web search's new tab comes to the front anyway when its results take long", () =>
-    inBackground(
-      Effect.gen(function* () {
-        const fake = yield* FakeBrowser
-        const { windowId } = yield* fake.seedWindow({ tabs: [{}] })
-        yield* initialize
-        const { tabId, choosing } = yield* searchingUntilShown(windowId)
-
-        yield* TestClock.adjust("2 seconds")
-        yield* Fiber.join(choosing)
-
-        expect((yield* (yield* Tabs).get(tabId)).active).toBe(true)
-      }),
-    ),
   )
 
   it.effect(

@@ -1,4 +1,4 @@
-import { Clock, Effect, Match, Option, Schedule } from "effect"
+import { Clock, Effect, Match, Option } from "effect"
 import type { Action } from "#modules/actions"
 import { activeSpaceOf, assignTab, trackedTab } from "#modules/workspace"
 import {
@@ -102,19 +102,6 @@ const openUrl = Effect.fnUntraced(function* (
   return succeeded
 })
 
-// Past this, a search's tab is brought to the front even with its results yet to come
-const RESULTS_WAIT = "2 seconds"
-
-const showsWebPage = (tab: BrowserTab) => Option.exists(tab.url, (url) => /^https?:/.test(url))
-
-// A tab's URL is the last one committed, so it turns to the results' once they start to show
-const untilResultsShow = (tabId: TabId) =>
-  Tabs.use((tabs) => tabs.get(tabId)).pipe(
-    Effect.repeat({ schedule: Schedule.spaced("50 millis"), until: showsWebPage }),
-    Effect.timeout(RESULTS_WAIT),
-    Effect.ignore,
-  )
-
 const searchWeb = Effect.fnUntraced(function* (
   callerWindowId: WindowId,
   query: string,
@@ -126,14 +113,12 @@ const searchWeb = Effect.fnUntraced(function* (
     yield* focusWindow(callerWindowId)
     return succeeded
   }
-  // A new tab comes to the front only once its results have started to show, into a window
-  // already in front: brought forward with nothing shown yet, Brave puts the focus in its address
-  // bar, and it stayed there once the results came in, so what was typed next went into the
-  // address bar, not the page. A tab that shows a page gets the page focused, as any tab opened in
-  // the background does when switched to
-  const tab = yield* openTabInActiveSpace(callerWindowId, Option.none(), false)
+  // Not searched in a new tab page: brought forward on one, Brave puts the focus in its address
+  // bar, and it stayed there once the results came in, so what was typed next went there, not into
+  // the page. Nor held back until its results show, which kept Spotlight up for as long as the
+  // search engine took to answer. Nor opened in front, which keeps the blank page in its history
+  const tab = yield* openTabInActiveSpace(callerWindowId, Option.some("about:blank"), false)
   yield* (yield* WebSearch).query(query, tab.id)
-  yield* untilResultsShow(tab.id)
   yield* focusWindow(callerWindowId)
   yield* (yield* Tabs).update(tab.id, { active: true })
   return succeeded
