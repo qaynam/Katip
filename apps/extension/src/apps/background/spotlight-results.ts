@@ -50,6 +50,7 @@ import {
   Bookmarks,
   type BrowserApiError,
   type BrowserTab,
+  hasTabStrip,
   type TabId,
   Tabs,
   type WindowId,
@@ -324,12 +325,12 @@ const openCandidateSources = Effect.fnUntraced(function* (callerWindowId: Window
   const state = yield* KatipState
   const spaces = yield* state.spaces.get
   const workspace = yield* state.workspace.get
-  const normalWindowIds = new Set<WindowId>(
-    (yield* (yield* Windows).getAll)
-      .filter((window) => Option.contains(window.type, "normal"))
-      .map((window) => window.id),
+  const windowsWithTabStrip = new Set<WindowId>(
+    (yield* (yield* Windows).getAll).filter(hasTabStrip).map((window) => window.id),
   )
-  const tabs = (yield* (yield* Tabs).query({})).filter((tab) => normalWindowIds.has(tab.windowId))
+  const tabs = (yield* (yield* Tabs).query({})).filter((tab) =>
+    windowsWithTabStrip.has(tab.windowId),
+  )
   const trees = yield* (yield* PinnedBookmarks).loadAllSpaceTrees
   const pins = spaces.flatMap((space) =>
     Option.match(Option.fromNullishOr(trees.get(space.id)), {

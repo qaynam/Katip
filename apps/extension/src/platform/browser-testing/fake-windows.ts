@@ -97,6 +97,7 @@ export const makeFakeWindows = (world: FakeWorld): Windows["Service"] =>
               {
                 id: windowId,
                 type: options.type ?? "normal",
+                alwaysOnTop: false,
                 bounds: {
                   left: options.left ?? DEFAULT_WINDOW_BOUNDS.left,
                   top: options.top ?? DEFAULT_WINDOW_BOUNDS.top,

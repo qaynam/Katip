@@ -97,6 +97,8 @@ export interface WindowSeed<
   readonly focused?: boolean
   /** Defaults to a 1280×800 window at the top left. */
   readonly bounds?: WindowBounds
+  /** True for a page's picture-in-picture window, which Chrome otherwise reports as normal. */
+  readonly alwaysOnTop?: boolean
 }
 
 type SplitKeyOf<Seed> = Seed extends { readonly split: infer Key extends string } ? Key : never
@@ -278,6 +280,7 @@ const seedWindowInto = <
           {
             id: windowId,
             type: "normal",
+            alwaysOnTop: seed.alwaysOnTop ?? false,
             bounds: seed.bounds ?? DEFAULT_WINDOW_BOUNDS,
             tabs,
             activeTabId: Array.get(tabIds, activeIndex),

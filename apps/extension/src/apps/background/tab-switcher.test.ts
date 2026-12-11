@@ -170,6 +170,27 @@ describe("the tabs it shows", () => {
     ),
   )
 
+  it.live("leave out the blank tab of a page's picture-in-picture window", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const fake = yield* FakeBrowser
+        const { windowId } = yield* fake.seedWindow({
+          tabs: [{ url: "https://meet.example/", title: "Meet", active: true }],
+          focused: true,
+        })
+        yield* fake.seedWindow({
+          tabs: [{ url: "about:blank", title: "about:blank", lastAccessed: 400 }],
+          alwaysOnTop: true,
+        })
+        yield* startBackground
+
+        const { tabs } = yield* (yield* connectSwitcher(windowId)).tabs
+
+        expect(tabs.map((tab) => tab.title)).toStrictEqual(["Meet"])
+      }),
+    ),
+  )
+
   it.live("tell which side of a split view each of its tabs shows on", () =>
     inBackground(
       Effect.gen(function* () {

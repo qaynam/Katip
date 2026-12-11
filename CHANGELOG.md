@@ -12,7 +12,7 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 ## English
 
-The tab switcher now shows the two tabs of a split view as one card and initially selects a tab outside the current split view.
+The tab switcher now shows the two tabs of a split view as one card, initially selects a tab outside the current split view, and no longer lists picture-in-picture windows as blank tabs.
 
 ### ✨ Improved
 
@@ -28,9 +28,13 @@ The tab switcher showed the two tabs of a split view as separate cards, with not
 
 When opened from a split view, the tab switcher initially selected the other tab of the same split view, so pressing Enter right away left the same pages on screen. It now initially selects the most recently used tab outside that split view, as it does when opened from any other tab.
 
+#### Picture-in-picture windows excluded from the tab switcher and Command Palette
+
+When a page such as a video call opened a picture-in-picture window, the tab switcher and the Command Palette listed that window as a blank `about:blank` tab. It is no longer listed.
+
 ## 日本語
 
-タブスイッチャーで分割ビューの 2 つのタブを 1 枚のカードにまとめて表示し、最初に選ばれるタブを分割ビュー外のタブにしました。
+タブスイッチャーで分割ビューの 2 つのタブを 1 枚のカードにまとめて表示し、最初に選ばれるタブを分割ビュー外のタブにしたほか、ピクチャー・イン・ピクチャーの小窓が空のタブとして一覧に出ないようにしました。
 
 ### ✨ 改善
 
@@ -45,6 +49,10 @@ When opened from a split view, the tab switcher initially selected the other tab
 #### 分割ビューから開いたタブスイッチャーで最初に選ばれるタブ
 
 分割ビューを表示した状態でタブスイッチャーを開くと、同じ分割ビューのもう一方のタブが最初に選ばれていたため、そのまま Enter を押しても画面が変わりませんでした。ほかのタブから開いたときと同じように、分割ビューの外で最後に使ったタブが最初に選ばれるようにしました。
+
+#### タブスイッチャーとコマンドパレットからのピクチャー・イン・ピクチャーの小窓の除外
+
+ビデオ通話などのページがピクチャー・イン・ピクチャーの小窓を開くと、タブスイッチャーとコマンドパレットに、その小窓が `about:blank` という空のタブとして表示されていました。一覧に出ないようにしました。
 
 ## 1.18.1 — 2026-12-07
 

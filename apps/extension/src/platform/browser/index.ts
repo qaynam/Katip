@@ -51,5 +51,12 @@ export {
   type TabUpdateOptions,
 } from "./tabs"
 export { WebSearch } from "./web-search"
-export { BrowserWindow, fromChromeWindow, WindowBounds, WindowState, WindowType } from "./window"
+export {
+  BrowserWindow,
+  fromChromeWindow,
+  hasTabStrip,
+  WindowBounds,
+  WindowState,
+  WindowType,
+} from "./window"
 export { type WindowCreateOptions, Windows, type WindowUpdateOptions } from "./windows"

@@ -15,6 +15,7 @@ import { SettingsRepository } from "#modules/settings"
 import {
   type BrowserPort,
   type BrowserTab,
+  hasTabStrip,
   Tabs,
   type TabId,
   type WindowBounds,
@@ -149,14 +150,12 @@ const splitOf = (tab: BrowserTab, tabs: ReadonlyArray<BrowserTab>): SwitcherTab[
 
 const switcherTabsOver = Effect.fnUntraced(function* (callerWindowId: WindowId) {
   const { origin } = yield* ExtensionInfo
-  const normalWindows = new Set(
-    (yield* (yield* Windows).getAll)
-      .filter((window) => Option.contains(window.type, "normal"))
-      .map((window) => window.id),
+  const windowsWithTabStrip = new Set(
+    (yield* (yield* Windows).getAll).filter(hasTabStrip).map((window) => window.id),
   )
   const tabs = inSwitcherOrder(
     (yield* (yield* Tabs).query({})).filter(
-      (tab) => normalWindows.has(tab.windowId) && !isKatipPopup(origin)(urlOf(tab)),
+      (tab) => windowsWithTabStrip.has(tab.windowId) && !isKatipPopup(origin)(urlOf(tab)),
     ),
     callerWindowId,
   )

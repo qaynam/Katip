@@ -361,6 +361,25 @@ describe("Spotlight search", () => {
     ),
   )
 
+  it.effect("never returns the blank tab of a page's picture-in-picture window", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const fake = yield* FakeBrowser
+        const { windowId } = yield* fake.seedWindow({ tabs: [{ title: "Meet" }] })
+        yield* fake.seedWindow({
+          tabs: [{ url: "about:blank", title: "about:blank" }],
+          alwaysOnTop: true,
+        })
+        yield* initialize
+        const spotlight = yield* connectSpotlight(windowId)
+
+        const { results } = yield* spotlight.search("blank")
+
+        expect(openTabs(results)).toStrictEqual([])
+      }),
+    ),
+  )
+
   it.effect("returns a closed pin with the names of its Space and folders", () =>
     inBackground(
       Effect.gen(function* () {

@@ -29,10 +29,21 @@ export const BrowserWindow = Schema.Struct({
   type: Schema.OptionFromNullOr(WindowType),
   state: Schema.OptionFromNullOr(WindowState),
   incognito: Schema.Boolean,
+  /** Whether the window stays in front of every other, as a page's picture-in-picture window does. */
+  alwaysOnTop: Schema.Boolean,
   // None if Chrome omits any of the position and size fields
   bounds: Schema.OptionFromNullOr(WindowBounds),
 })
 export type BrowserWindow = typeof BrowserWindow.Type
+
+/**
+ * Whether `window` is one with a tab strip, as opposed to a popup, an app, DevTools or a page's
+ * picture-in-picture window.
+ */
+export const hasTabStrip = (window: BrowserWindow): boolean =>
+  // Not told apart by type alone: Chrome calls a picture-in-picture window normal, with one blank
+  // tab in it
+  Option.contains(window.type, "normal") && !window.alwaysOnTop
 
 const boundsFrom = (raw: chrome.windows.Window): Option.Option<WindowBounds> =>
   Option.all({
@@ -50,5 +61,6 @@ export const fromChromeWindow = (raw: chrome.windows.Window): Option.Option<Brow
     type: Option.fromNullishOr(raw.type),
     state: Option.fromNullishOr(raw.state),
     incognito: raw.incognito,
+    alwaysOnTop: raw.alwaysOnTop,
     bounds: boundsFrom(raw),
   }))

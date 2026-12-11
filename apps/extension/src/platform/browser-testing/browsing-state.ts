@@ -31,6 +31,7 @@ export interface TabRecord {
 export interface WindowRecord {
   readonly id: WindowId
   readonly type: "normal" | "popup"
+  readonly alwaysOnTop: boolean
   readonly bounds: WindowBounds
   /** In tab strip order; a tab's position in the array is its Chrome index. */
   readonly tabs: ReadonlyArray<TabRecord>
@@ -418,5 +419,6 @@ export const toBrowserWindow = (state: BrowsingState, window: WindowRecord): Bro
   type: Option.some(window.type),
   state: Option.some("normal"),
   incognito: false,
+  alwaysOnTop: window.alwaysOnTop,
   bounds: Option.some(window.bounds),
 })
