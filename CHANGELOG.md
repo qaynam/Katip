@@ -8,6 +8,44 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 各言語の冒頭にそのバージョンの要約を 1 文で記載し、その下に変更内容を「新機能」「改善」「修正」に分類して、変更ごとに短い見出しを付けて説明します。
 
+## Unreleased
+
+## English
+
+The tab switcher now shows the two tabs of a split view as one card and initially selects a tab outside the current split view.
+
+### ✨ Improved
+
+#### Split views shown as one card in the tab switcher
+
+The tab switcher showed the two tabs of a split view as separate cards, with nothing to show they were split. They now appear side by side as one card, arranged left and right as in the window, and either side can still be selected and switched to on its own.
+
+![The tab switcher over a split view, before and after](https://i.gyazo.com/d27374a2de67a3b38afff2340323548b.png)
+
+### 🐛 Fixed
+
+#### Initial selection when opening the tab switcher from a split view
+
+When opened from a split view, the tab switcher initially selected the other tab of the same split view, so pressing Enter right away left the same pages on screen. It now initially selects the most recently used tab outside that split view, as it does when opened from any other tab.
+
+## 日本語
+
+タブスイッチャーで分割ビューの 2 つのタブを 1 枚のカードにまとめて表示し、最初に選ばれるタブを分割ビュー外のタブにしました。
+
+### ✨ 改善
+
+#### タブスイッチャーでの分割ビューのまとめ表示
+
+分割ビューの 2 つのタブが別々のカードとして表示され、分割されていることが分かりませんでしたが、ウィンドウと同じ左右の並びで 1 枚のカードにまとめて表示するようにしました。左右どちらのタブも、これまでどおり個別に選んで切り替えられます。
+
+![タブスイッチャーで分割ビューを表示したときの変更前と変更後](https://i.gyazo.com/d27374a2de67a3b38afff2340323548b.png)
+
+### 🐛 修正
+
+#### 分割ビューから開いたタブスイッチャーで最初に選ばれるタブ
+
+分割ビューを表示した状態でタブスイッチャーを開くと、同じ分割ビューのもう一方のタブが最初に選ばれていたため、そのまま Enter を押しても画面が変わりませんでした。ほかのタブから開いたときと同じように、分割ビューの外で最後に使ったタブが最初に選ばれるようにしました。
+
 ## 1.18.1 — 2026-12-07
 
 ## English

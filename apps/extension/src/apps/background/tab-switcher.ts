@@ -137,6 +137,16 @@ const pictureOnceSettled = Effect.fnUntraced(
 // and sent only to go unused
 const PREVIEWS_SENT = 24
 
+// Chrome keeps the two tabs of a split view next to each other, the left one first
+const splitOf = (tab: BrowserTab, tabs: ReadonlyArray<BrowserTab>): SwitcherTab["split"] => {
+  if (Option.isNone(tab.splitViewId)) return null
+  const id = tab.splitViewId.value
+  const partner = tabs.find(
+    (other) => other.id !== tab.id && Option.contains(other.splitViewId, id),
+  )
+  return partner === undefined ? null : { id, side: tab.index < partner.index ? "Left" : "Right" }
+}
+
 const switcherTabsOver = Effect.fnUntraced(function* (callerWindowId: WindowId) {
   const { origin } = yield* ExtensionInfo
   const normalWindows = new Set(
@@ -159,6 +169,7 @@ const switcherTabsOver = Effect.fnUntraced(function* (callerWindowId: WindowId) 
     title: Option.getOrElse(tab.title, () => urlOf(tab)),
     url: urlOf(tab),
     preview: previews.get(tab.id) ?? null,
+    split: splitOf(tab, tabs),
   }))
 })
 

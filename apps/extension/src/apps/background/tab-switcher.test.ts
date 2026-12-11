@@ -170,6 +170,30 @@ describe("the tabs it shows", () => {
     ),
   )
 
+  it.live("tell which side of a split view each of its tabs shows on", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const fake = yield* FakeBrowser
+        const { windowId, splitViewIds } = yield* fake.seedWindow({
+          tabs: [
+            { url: "https://a.example/", title: "A", lastAccessed: 300, active: true },
+            { url: "https://b.example/", title: "B", lastAccessed: 100, split: "docs" },
+            { url: "https://c.example/", title: "C", lastAccessed: 200, split: "docs" },
+          ],
+        })
+        yield* startBackground
+
+        const { tabs } = yield* (yield* connectSwitcher(windowId)).tabs
+
+        expect(tabs.map((tab) => [tab.title, tab.split])).toStrictEqual([
+          ["A", null],
+          ["C", { id: splitViewIds.docs, side: "Right" }],
+          ["B", { id: splitViewIds.docs, side: "Left" }],
+        ])
+      }),
+    ),
+  )
+
   it.live(
     "picture the page the shortcut was pressed on, and only that page without more access",
     () =>

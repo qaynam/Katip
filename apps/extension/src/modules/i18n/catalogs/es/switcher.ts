@@ -5,6 +5,8 @@ export const switcher: CatalogSection<"switcher"> = {
   "switcher.tabs.label": "Pestañas recientes",
   "switcher.loading": "Cargando…",
   "switcher.empty": "No hay pestañas a las que cambiar",
+  "switcher.tab.leftOfSplit": "Lado izquierdo de una vista dividida",
+  "switcher.tab.rightOfSplit": "Lado derecho de una vista dividida",
   "switcher.search.label": "Buscar pestañas",
   "switcher.search.noMatches": "Ninguna pestaña coincide",
   "switcher.unreachable": "No se pudo conectar con Katip. Vuelve a intentarlo.",

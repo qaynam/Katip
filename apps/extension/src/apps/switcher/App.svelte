@@ -3,7 +3,6 @@
   import type { SwitcherMessageKey, Translator } from "#modules/i18n"
   import type { ColorScheme, SpaceTheme } from "#modules/theme"
   import type { TabId } from "#platform/browser"
-  import type { SwitcherTab } from "#protocol"
   import { spotlightAppearance } from "../spotlight/logic/appearance"
   import { currentSystemScheme, watchSystemScheme } from "../spotlight/state/system-scheme"
   import {
@@ -12,6 +11,7 @@
     type SwitcherTabs,
     type TabSwitcherConnection,
   } from "./connection"
+  import { type GridCell, gridCellsOf, indexToGoBackTo } from "./logic/grid-cells"
   import { fitGrid, GRID_GAP, gridSizeOf } from "./logic/grid-layout"
   import type { ScreenRect } from "./logic/page-rect"
   import { tabsMatching } from "./logic/tab-search"
@@ -61,9 +61,13 @@
   // Around the grid, inside the space it fills
   const GRID_PADDING = 16
   const optionId = (index: number) => `switcher-tab-${index}`
+  const SPLIT_SIDE_IDS = { Left: "switcher-split-left", Right: "switcher-split-right" } as const
 
   let shown = $state<SwitcherTabs | "loading" | "unreachable">("loading")
-  let selectedIndex = $state(0)
+  // Kept as the tab rather than its place: the grid lays the tabs out again once it knows its size,
+  // and the two sides of a split view can move a tab to another place then. null until one is
+  // chosen with the keys or the pointer, for the one to go back to
+  let selectedTabId = $state<TabId | null>(null)
   let isChoosing = $state(false)
   let isAsking = $state(false)
   // Whether Katip is taking long enough to answer to say so: before then, a note flashing up for a
@@ -88,10 +92,17 @@
   const layout = $derived(
     fitGrid(space.width - GRID_PADDING * 2, space.height - GRID_PADDING * 2, matchingTabs.length),
   )
-  const tabs = $derived(matchingTabs.slice(0, layout.shown))
-  // The tab left from leads, so the one to go back to is the next; of the tabs a search finds, the
-  // first
-  const firstSelected = () => (query === "" && allTabs.length > 1 ? 1 : 0)
+  const cells = $derived(
+    gridCellsOf(matchingTabs, layout.columns, Math.ceil(layout.shown / layout.columns)),
+  )
+  // The tab left from leads; of the tabs a search finds, the first is selected instead
+  const firstSelectedIndex = $derived(
+    query === "" && allTabs[0] !== undefined ? indexToGoBackTo(cells, allTabs[0]) : 0,
+  )
+  const selectedIndex = $derived.by(() => {
+    const at = cells.findIndex((cell) => cell._tag === "Tab" && cell.tab.tabId === selectedTabId)
+    return at === -1 ? firstSelectedIndex : at
+  })
   // Where the page the switcher was opened over shows on the screen: null where that can't be
   // told, undefined until it's known
   let callerPage = $state<ScreenRect | null | undefined>(undefined)
@@ -119,7 +130,7 @@
   let isFitted = false
   $effect(() => {
     if (isFitted || shown === "loading") return
-    const hasTabs = typeof shown !== "string" && tabs.length > 0
+    const hasTabs = typeof shown !== "string" && cells.length > 0
     const grid = hasTabs ? gridSizeOf(layout) : null
     if (hasTabs && (grid === null || callerPage === undefined)) return
     isFitted = true
@@ -159,16 +170,22 @@
   // let go of only once it's in front, which may be before or after they are, so the same press
   // would switch at once one time and stay open the next
 
-  const select = (index: number) => {
-    if (tabs.length === 0) return
-    selectedIndex = (index + tabs.length) % tabs.length
+  // An empty cell is passed over toward `past`: one ends a row, so going up or down onto it, the
+  // tab before it in that row is the nearest
+  const select = (index: number, past: 1 | -1) => {
+    const count = cells.length
+    if (count === 0) return
+    let at = ((index % count) + count) % count
+    while (cells[at]?._tag === "Empty") at = (at + past + count) % count
+    const cell: GridCell | undefined = cells[at]
+    if (cell?._tag === "Tab") selectedTabId = cell.tab.tabId
   }
 
   const choose = async (index: number) => {
-    const tab: SwitcherTab | undefined = tabs[index]
-    if (tab === undefined || isChoosing) return
+    const cell: GridCell | undefined = cells[index]
+    if (cell?._tag !== "Tab" || isChoosing) return
     isChoosing = true
-    await connection.choose(tab.tabId)
+    await connection.choose(cell.tab.tabId)
     close()
   }
 
@@ -181,25 +198,25 @@
       event.preventDefault()
       return
     }
-    const step = (() => {
+    const step = ((): readonly [number, 1 | -1] | null => {
       switch (event.key) {
         case "Tab":
-          return event.shiftKey ? -1 : 1
+          return event.shiftKey ? [-1, -1] : [1, 1]
         case "ArrowRight":
-          return 1
+          return [1, 1]
         case "ArrowLeft":
-          return -1
+          return [-1, -1]
         case "ArrowDown":
-          return layout.columns
+          return [layout.columns, -1]
         case "ArrowUp":
-          return -layout.columns
+          return [-layout.columns, -1]
         default:
           return null
       }
     })()
     if (step !== null) {
       event.preventDefault()
-      select(selectedIndex + step)
+      select(selectedIndex + step[0], step[1])
     } else if (event.key === "Enter") {
       event.preventDefault()
       void choose(selectedIndex)
@@ -208,7 +225,7 @@
       if (query === "") close()
       else {
         query = ""
-        selectedIndex = firstSelected()
+        selectedTabId = null
       }
     }
   }
@@ -246,7 +263,7 @@
     // Hidden until something is typed, the search has the focus from the start so the first key
     // typed goes into it
     queryInput?.focus()
-    connection.onAdvance(() => select(selectedIndex + 1))
+    connection.onAdvance(() => select(selectedIndex + 1, 1))
     connection.onPictured((picture) => {
       pictured = picture
       pictureTaken()
@@ -256,7 +273,6 @@
     }, ANSWER_SOON_MS)
     void connection.tabs.then((answer) => {
       shown = answer ?? "unreachable"
-      selectedIndex = firstSelected()
       const leftFrom = answer?.tabs[0]
       if (leftFrom === undefined) callerPage = null
       else {
@@ -323,11 +339,11 @@
         aria-label={t("switcher.search.label")}
         aria-controls={GRID_ID}
         aria-expanded="true"
-        aria-activedescendant={tabs.length > 0 ? optionId(selectedIndex) : undefined}
+        aria-activedescendant={cells.length > 0 ? optionId(selectedIndex) : undefined}
         autocomplete="off"
         spellcheck="false"
         oninput={() => {
-          selectedIndex = firstSelected()
+          selectedTabId = null
         }}
       />
     </div>
@@ -338,6 +354,9 @@
       </button>
     {/if}
   </header>
+  <!-- Hidden, but still read out as the description of the tabs that refer to them -->
+  <span id={SPLIT_SIDE_IDS.Left} hidden>{t("switcher.tab.leftOfSplit")}</span>
+  <span id={SPLIT_SIDE_IDS.Right} hidden>{t("switcher.tab.rightOfSplit")}</span>
   <div class="space" {@attach measure}>
     {#if shown === "loading"}
       {#if isAnswerLate}
@@ -345,7 +364,7 @@
       {/if}
     {:else if shown === "unreachable"}
       <p class="status">{t("switcher.unreachable")}</p>
-    {:else if tabs.length === 0}
+    {:else if cells.length === 0}
       <p class="status">
         {query === "" ? t("switcher.empty") : t("switcher.search.noMatches")}
       </p>
@@ -359,40 +378,66 @@
         aria-activedescendant={optionId(selectedIndex)}
         style:padding="{GRID_PADDING}px"
         style:gap="{GRID_GAP}px"
+        style:--gap="{GRID_GAP}px"
         style:grid-template-columns={layout.tabWidth === null
           ? `repeat(${layout.columns}, minmax(0, 1fr))`
           : `repeat(${layout.columns}, ${layout.tabWidth}px)`}
       >
-        {#each tabs as tab, index (tab.tabId)}
-          <div
-            id={optionId(index)}
-            class="tab"
-            role="option"
-            tabindex="-1"
-            aria-selected={index === selectedIndex}
-            aria-label={tab.title}
-            onpointermove={() => select(index)}
-            onclick={() => void choose(index)}
-            onkeydown={() => {}}
-          >
+        <!-- Each cell placed where its place in the list puts it, rather than left to the grid: the
+             card of a split view takes the places of its two tabs, which the grid would pass over -->
+        {#each cells as cell, index (cell._tag === "Tab" ? cell.tab.tabId : `empty-${index}`)}
+          {@const row = Math.floor(index / layout.columns) + 1}
+          {@const column = (index % layout.columns) + 1}
+          {#if cell._tag === "Tab"}
+            {@const tab = cell.tab}
+            {#if cell.pane === "Left"}
+              <div
+                class="split"
+                aria-hidden="true"
+                style:grid-row={row}
+                style:grid-column="{column} / span 2"
+              ></div>
+            {/if}
             <div
-              class="picture"
-              style:height={layout.pictureHeight === null ? null : `${layout.pictureHeight}px`}
+              id={optionId(index)}
+              class="tab"
+              data-pane={cell.pane}
+              style:grid-row={row}
+              style:grid-column={column}
+              role="option"
+              tabindex="-1"
+              aria-selected={index === selectedIndex}
+              aria-label={tab.title}
+              aria-describedby={cell.pane === null ? undefined : SPLIT_SIDE_IDS[cell.pane]}
+              onpointermove={() => select(index, 1)}
+              onclick={() => void choose(index)}
+              onkeydown={() => {}}
             >
-              {#if tab.preview === null}
-                <img class="picture-icon" src={faviconUrl(tab.url)} alt="" width="32" height="32" />
-              {:else}
-                <img class="picture-page" src={tab.preview} alt="" />
-              {/if}
-            </div>
-            <div class="label">
-              <div class="caption">
-                <img class="icon" src={faviconUrl(tab.url)} alt="" width="16" height="16" />
-                <span class="title">{tab.title}</span>
+              <div
+                class="picture"
+                style:height={layout.pictureHeight === null ? null : `${layout.pictureHeight}px`}
+              >
+                {#if tab.preview === null}
+                  <img
+                    class="picture-icon"
+                    src={faviconUrl(tab.url)}
+                    alt=""
+                    width="32"
+                    height="32"
+                  />
+                {:else}
+                  <img class="picture-page" src={tab.preview} alt="" />
+                {/if}
               </div>
-              <span class="host">{hostOf(tab.url)}</span>
+              <div class="label">
+                <div class="caption">
+                  <img class="icon" src={faviconUrl(tab.url)} alt="" width="16" height="16" />
+                  <span class="title">{tab.title}</span>
+                </div>
+                <span class="host">{hostOf(tab.url)}</span>
+              </div>
             </div>
-          </div>
+          {/if}
         {/each}
       </div>
     {/if}
@@ -536,7 +581,8 @@
      than the page behind, so they stand out from it without glaring over a page much darker or
      lighter */
   .search-field,
-  .tab {
+  .tab,
+  .split {
     position: relative;
     isolation: isolate;
     box-shadow: 0 0 0 1px var(--hairline);
@@ -544,7 +590,8 @@
 
   /* Not color-mix(): a theme of several colors is a gradient */
   .search-field::before,
-  .tab::before {
+  .tab::before,
+  .split::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -581,7 +628,37 @@
     cursor: default;
   }
 
+  /* The two tabs of a split view make one card, as their window shows them side by side: the card
+     is drawn once behind both, and each reaches halfway into the gap between their places to meet
+     the other at a hairline. Not one option for both, so either side can still be chosen as any
+     tab is */
+  .split {
+    border-radius: 14px;
+  }
+
+  .tab[data-pane] {
+    box-shadow: none;
+  }
+
+  .tab[data-pane]::before {
+    content: none;
+  }
+
+  .tab[data-pane="Left"] {
+    margin-right: calc(var(--gap) / -2);
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .tab[data-pane="Right"] {
+    margin-left: calc(var(--gap) / -2);
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    box-shadow: -1px 0 0 var(--hairline);
+  }
+
   .tab[aria-selected="true"] {
+    z-index: 1;
     box-shadow: 0 0 0 2px var(--chosen);
   }
 

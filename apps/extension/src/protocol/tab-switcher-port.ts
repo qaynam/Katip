@@ -1,7 +1,8 @@
 import { Option, Schema } from "effect"
 import { LocalePreference } from "#modules/i18n"
 import { SpaceTheme } from "#modules/theme"
-import { TabId, WindowId } from "#platform/browser"
+import { SplitViewId, TabId, WindowId } from "#platform/browser"
+import { SplitSide } from "./sidebar-command"
 
 export const TAB_SWITCHER_PORT_NAME = "katip/tab-switcher"
 
@@ -71,6 +72,8 @@ export const SwitcherTab = Schema.Struct({
   url: Schema.String,
   /** A JPEG data URL of the page as it was last seen; null for a page never pictured. */
   preview: Schema.NullOr(Schema.String),
+  /** The side of the split view of `id` the tab shows on; null for a tab shown on its own. */
+  split: Schema.NullOr(Schema.Struct({ id: SplitViewId, side: SplitSide })),
 })
 export type SwitcherTab = typeof SwitcherTab.Type
 

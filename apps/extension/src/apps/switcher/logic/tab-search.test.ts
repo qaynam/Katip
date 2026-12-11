@@ -9,6 +9,7 @@ const tab = (id: number, title: string, url: string): SwitcherTab => ({
   title,
   url,
   preview: null,
+  split: null,
 })
 
 const tabs = [

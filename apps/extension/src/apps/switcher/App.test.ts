@@ -2,8 +2,8 @@ import "@testing-library/svelte/vitest"
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { makeTranslator } from "#modules/i18n"
-import { TabId, WindowId } from "#platform/browser"
-import type { SwitcherTab } from "#protocol"
+import { SplitViewId, TabId, WindowId } from "#platform/browser"
+import type { SplitSide, SwitcherTab } from "#protocol"
 import App from "./App.svelte"
 import type { SwitcherPicture, SwitcherTabs, TabSwitcherConnection } from "./connection"
 import { TAB_HEIGHT, TAB_WIDTH } from "./logic/grid-layout"
@@ -29,12 +29,18 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", FixedSizeObserver)
 })
 
-const tab = (id: number, title: string, preview: string | null = null): SwitcherTab => ({
+const tab = (
+  id: number,
+  title: string,
+  preview: string | null = null,
+  splitSide: SplitSide | null = null,
+): SwitcherTab => ({
   tabId: TabId.make(id),
   windowId: WindowId.make(1),
   title,
   url: `https://example.com/${id}`,
   preview,
+  split: splitSide === null ? null : { id: SplitViewId.make(9), side: splitSide },
 })
 
 const fourTabs = [tab(1, "Mail"), tab(2, "Calendar"), tab(3, "Docs"), tab(4, "News")]
@@ -306,6 +312,55 @@ describe("letting go of the shortcut", () => {
       closed: close.mock.calls.length,
       selected: await selectedTitle(),
     }).toStrictEqual({ chosen: [], closed: 0, selected: "Docs" })
+  })
+})
+
+describe("a split view", () => {
+  // Left from the right side of a split view. Chrome counts both sides as used whenever the view
+  // comes to the front, so the other side follows it
+  const splitTabs = [
+    tab(1, "Draft", null, "Right"),
+    tab(3, "Sources", null, "Left"),
+    tab(2, "Mail"),
+    tab(4, "News"),
+  ]
+  const renderSplit = () =>
+    renderSwitcher({ shown: Promise.resolve({ tabs: splitTabs, picturesEveryPage: true }) })
+
+  it("shows its two tabs side by side, left then right, each saying which side it is", async () => {
+    renderSplit()
+
+    const options = (await screen.findAllByRole("option")).map((option) => {
+      const description = option.getAttribute("aria-describedby")
+      return [
+        option.getAttribute("aria-label"),
+        description === null ? null : document.getElementById(description)?.textContent,
+      ]
+    })
+
+    expect(options).toStrictEqual([
+      ["Sources", "Left side of a split view"],
+      ["Draft", "Right side of a split view"],
+      ["Mail", null],
+      ["News", null],
+    ])
+  })
+
+  it("is passed over by the selection to go back to when the switcher is opened over it", async () => {
+    renderSplit()
+
+    expect(await selectedTitle()).toBe("Mail")
+  })
+
+  it("has either side brought to the front, as any tab is", async () => {
+    const { chosen } = renderSplit()
+    await selectedTitle()
+
+    await fireEvent.keyDown(window, { key: "ArrowLeft" })
+    await fireEvent.keyDown(window, { key: "ArrowLeft" })
+    await fireEvent.keyDown(window, { key: "Enter" })
+
+    await waitFor(() => expect(chosen).toStrictEqual([TabId.make(3)]))
   })
 })
 
