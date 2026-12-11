@@ -58,11 +58,14 @@ describe("releasesIn", () => {
         {
           kind: "improved",
           changes: [
-            { name: "Faster", paragraphs: ["It is faster."] },
-            { name: "Smaller", paragraphs: ["It is smaller."] },
+            { name: "Faster", paragraphs: ["It is faster."], images: [] },
+            { name: "Smaller", paragraphs: ["It is smaller."], images: [] },
           ],
         },
-        { kind: "fixed", changes: [{ name: "Crash", paragraphs: ["It no longer crashes."] }] },
+        {
+          kind: "fixed",
+          changes: [{ name: "Crash", paragraphs: ["It no longer crashes."], images: [] }],
+        },
       ],
     })
   })
@@ -83,11 +86,52 @@ describe("releasesIn", () => {
           {
             name: "Faster",
             paragraphs: ["It is faster than it was.", "Twice as <strong>fast</strong>."],
+            images: [],
           },
-          { name: "Smaller", paragraphs: ["It is smaller."] },
+          { name: "Smaller", paragraphs: ["It is smaller."], images: [] },
         ],
       },
     ])
+  })
+
+  it("reads the images on Gyazo that end a change under a heading of its own", () => {
+    const [release] = releasesIn(
+      notes(
+        "## 1.8.0 — 2026-11-07\n\n## English\n\nSummary.\n\n### ✨ Improved\n\n" +
+          "#### Cards\n\nThey are one.\n\n![Before and after](https://i.gyazo.com/abc.png)\n",
+      ),
+    )
+
+    expect(release?.groups[0]?.changes).toEqual([
+      {
+        name: "Cards",
+        paragraphs: ["They are one."],
+        images: [{ src: "https://i.gyazo.com/abc.png", alt: "Before and after" }],
+      },
+    ])
+  })
+
+  it("refuses an image from anywhere but Gyazo, which the site would leave out", () => {
+    expect(() =>
+      releasesIn(
+        notes(
+          "## 1.8.0 — 2026-11-07\n\n## English\n\nSummary.\n\n### ✨ Improved\n\n" +
+            "#### Cards\n\nThey are one.\n\n![Before and after](https://example.com/a.png)\n",
+        ),
+      ),
+    ).toThrow(/1\.8\.0 that can't be read: !\[Before and after\]/)
+  })
+
+  it("refuses a paragraph after a change's images, which the site shows last", () => {
+    expect(() =>
+      releasesIn(
+        notes(
+          "## 1.8.0 — 2026-11-07\n\n## English\n\nSummary.\n\n### ✨ Improved\n\n" +
+            "#### Cards\n\nThey are one.\n\n![Before and after](https://i.gyazo.com/abc.png)\n\n" +
+            "And more.\n",
+        ),
+      ),
+    ).toThrow(/1\.8\.0 that can't be read: And more/)
   })
 
   it("refuses a change's heading with nothing under it", () => {

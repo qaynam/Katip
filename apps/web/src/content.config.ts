@@ -75,7 +75,13 @@ const release = z.object({
   groups: z.array(
     z.object({
       kind: z.enum(["new", "improved", "fixed"]),
-      changes: z.array(z.object({ name: z.string(), paragraphs: z.array(z.string()) })),
+      changes: z.array(
+        z.object({
+          name: z.string(),
+          paragraphs: z.array(z.string()),
+          images: z.array(z.object({ src: z.string(), alt: z.string() })),
+        }),
+      ),
     }),
   ),
 })

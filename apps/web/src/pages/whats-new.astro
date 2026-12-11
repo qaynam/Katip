@@ -60,6 +60,9 @@ const anchorOf = (version: string) => `v${version}`
                 {change.paragraphs.map((paragraph) => (
                   <p set:html={paragraph} />
                 ))}
+                {change.images.map((image) => (
+                  <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
+                ))}
               </li>
             ))}
           </ul>
@@ -94,6 +97,9 @@ const anchorOf = (version: string) => `v${version}`
                       <h4 set:html={change.name} />
                       {change.paragraphs.map((paragraph) => (
                         <p set:html={paragraph} />
+                      ))}
+                      {change.images.map((image) => (
+                        <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
                       ))}
                     </li>
                   ))}
@@ -205,6 +211,15 @@ const anchorOf = (version: string) => `v${version}`
 
   .group li p + p {
     margin-top: 0.75rem;
+  }
+
+  .group li img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 1rem;
+    border-radius: 0.75rem;
+    box-shadow: 0 0 0 1px var(--line);
   }
 
   .notes :global(code) {
