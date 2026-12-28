@@ -145,6 +145,16 @@ export const options: CatalogSection<"options"> = {
   "options.commands.copyUrl": "URL をコピー",
   "options.commands.copyMarkdownLink": "URL を Markdown のリンクとしてコピー",
 
+  "options.screenshots.heading": "スクリーンショット",
+  "options.screenshots.copy.label": "撮ったらクリップボードにコピー",
+  "options.screenshots.copy.description":
+    "撮った瞬間にスクリーンショットをクリップボードにコピーし、すぐに貼り付けられるようにします。",
+  "options.screenshots.openEditor.label": "撮ったら編集画面を開く",
+  "options.screenshots.openEditor.description":
+    "撮ったスクリーンショットを、メディアの画面で開きます。オフのときは、ページに出る知らせのボタンから開けます。",
+  "options.screenshots.pageText.label": "ページの文字も残す",
+  "options.screenshots.pageText.description":
+    "画面に見えていた文字、選んでいた文字、リンクをスクリーンショットと一緒に残し、あとから文字で探せるようにします。この端末の中にだけ残ります。",
   "options.data.heading": "データ",
   "options.data.export.label": "データを書き出す",
   "options.data.export.button": "書き出す",

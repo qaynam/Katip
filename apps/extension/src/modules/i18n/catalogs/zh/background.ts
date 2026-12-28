@@ -24,6 +24,7 @@ export const background: CatalogSection<"background"> = {
   "background.archive.notFound": "找不到该归档的标签页",
   "background.spotlight.noActiveSpace": "此窗口中没有显示的空间",
   "background.spotlight.cannotOpen": "无法打开",
+  "background.spotlight.fileUrlsOff": "要打开文件，请在 Katip 的扩展程序设置中允许访问文件网址",
   "background.operation.failed": "无法完成操作",
   "background.operation.timedOut": "未能在时限内完成",
   "background.liveFolder.notFound": "找不到该实时文件夹",

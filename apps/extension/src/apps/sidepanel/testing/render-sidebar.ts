@@ -18,6 +18,7 @@ import {
   type MemoryPageOutputsOptions,
 } from "../connection/memory-page-outputs"
 import { createMemoryOriginAccess } from "../connection/memory-origin-access"
+import { createMemoryNewMedia } from "../connection/new-media"
 import { createMemoryScrollPositions } from "../connection/memory-scroll-positions"
 import { createMemorySidePanel } from "../connection/memory-side-panel"
 import { createMemoryUpdateAnnouncements } from "../connection/memory-update-announcements"
@@ -65,6 +66,8 @@ export const renderSidebar = async (
     } | null
     /** The browser's downloads, and how asking to read them goes. Granted when asked by default. */
     readonly downloads?: MemoryDownloadsOptions
+    /** How many screenshots are yet to be seen on the Media page. None by default. */
+    readonly newMedia?: number
     /** What tabs' pages know of the outputs. No access to any site by default. */
     readonly pageOutputs?: MemoryPageOutputsOptions
   } = {},
@@ -78,6 +81,7 @@ export const renderSidebar = async (
     updatedTo = null,
     releaseCounts = null,
     downloads: downloadsOptions = {},
+    newMedia: newMediaCount = 0,
     pageOutputs: pageOutputsOptions = {},
     ...connectionOptions
   } = options
@@ -87,6 +91,7 @@ export const renderSidebar = async (
   })
   const originAccess = createMemoryOriginAccess({ decide: () => grantsAccess })
   const downloads = createMemoryDownloads(downloadsOptions)
+  const newMedia = createMemoryNewMedia(newMediaCount)
   const pageOutputs = createMemoryPageOutputs(pageOutputsOptions)
   const localePreferences = createMemoryLocalePreferences(locale)
   const updateNotices = createMemoryUpdateNotices(updateNotice)
@@ -106,6 +111,7 @@ export const renderSidebar = async (
       originAccess,
       pageOutputs,
       downloads,
+      newMedia,
       localePreferences,
       browserLanguages,
       ...bundledTranslators(browserLanguages),
@@ -124,6 +130,7 @@ export const renderSidebar = async (
     originAccess,
     pageOutputs,
     downloads,
+    newMedia,
     updateNotices,
     updateAnnouncements,
     sidePanel,

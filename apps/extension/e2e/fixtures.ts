@@ -1,4 +1,5 @@
 import { test as base, type BrowserContext, type Page, type Worker } from "@playwright/test"
+import { readFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { extensionWorkerOf, launchWithExtension, onboardingPageOf } from "./browser-launch"
@@ -8,7 +9,8 @@ interface KatipFixtures {
   /**
    * URL of a local web server whose pages are titled after their path, e.g. `${site}/a` is
    * "Page /a". A page links to the paths in its `links` parameter, each opening in a new tab:
-   * `${site}/a?links=/x,/y`.
+   * `${site}/a?links=/x,/y`. A path named after a file in `e2e/pages` serves that file instead, as
+   * `${site}/story` does `e2e/pages/story.html`.
    */
   site: string
   context: BrowserContext
@@ -21,8 +23,18 @@ interface KatipFixtures {
 export const test = base.extend<KatipFixtures>({
   // eslint-disable-next-line no-empty-pattern -- Playwright reads dependencies from the destructured argument
   site: async ({}, use) => {
-    const server = createServer((request, response) => {
+    const server = createServer(async (request, response) => {
       const url = new URL(request.url ?? "/", "http://localhost")
+      const written = /^\/[a-z-]+$/.test(url.pathname)
+        ? await readFile(new URL(`pages${url.pathname}.html`, import.meta.url), "utf8").catch(
+            () => null,
+          )
+        : null
+      if (written !== null) {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" })
+        response.end(written)
+        return
+      }
       const links = (url.searchParams.get("links") ?? "")
         .split(",")
         .filter((path) => path !== "")

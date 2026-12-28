@@ -14,13 +14,14 @@ import { join } from "node:path"
  * Uses the executable in `KATIP_E2E_CHROME` when set.
  *
  * @param args - More command line switches for Chrome.
- * @param display - The pixel density pages render at, when not the usual one.
+ * @param display - The pixel density pages render at, when not the usual one, and the size pages
+ *   are laid out at; `viewport: null` lays them out in the window as it is.
  */
 export const launchInProfile = (
   userDataDir: string,
   extensionDir: string,
   args: ReadonlyArray<string> = [],
-  display: Pick<BrowserContextOptions, "deviceScaleFactor"> = {},
+  display: Pick<BrowserContextOptions, "deviceScaleFactor" | "viewport"> = {},
 ): Promise<BrowserContext> => {
   const executablePath = process.env.KATIP_E2E_CHROME
   return chromium.launchPersistentContext(userDataDir, {
@@ -48,7 +49,7 @@ export const launchInProfile = (
 export const launchWithExtension = async (
   extensionDir: string,
   args: ReadonlyArray<string> = [],
-  display: Pick<BrowserContextOptions, "deviceScaleFactor"> = {},
+  display: Pick<BrowserContextOptions, "deviceScaleFactor" | "viewport"> = {},
 ): Promise<{ readonly context: BrowserContext; readonly close: () => Promise<void> }> => {
   const userDataDir = await mkdtemp(join(tmpdir(), "katip-e2e-"))
   const context = await launchInProfile(userDataDir, extensionDir, args, display)

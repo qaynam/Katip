@@ -57,6 +57,7 @@ const context = (overrides: Partial<Parameters<typeof trackTab>[2]> = {}) => ({
   spaces,
   defaultSpaceId: Option.none<SpaceId>(),
   extensionOrigin: EXTENSION_ORIGIN,
+  ownPagesInSpaces: [`${EXTENSION_ORIGIN}media/index.html`],
   now: 1_000,
   ...overrides,
 })
@@ -118,13 +119,20 @@ describe("where a new tab goes", () => {
     expect(spaceOf(workspace, tabId(10))).toStrictEqual(Option.none())
   })
 
-  it("Katip's own pages join no Space", () => {
-    const workspace = track(
+  it("Katip's own pages join no Space, apart from those browsed as any page is", () => {
+    const withSettings = track(
       withActiveSpace("home"),
       newTab(10, { url: `${EXTENSION_ORIGIN}options/index.html` }),
     )
+    const workspace = track(
+      withSettings,
+      newTab(11, { url: `${EXTENSION_ORIGIN}media/index.html#a` }),
+    )
 
-    expect(spaceOf(workspace, tabId(10))).toStrictEqual(Option.none())
+    expect([spaceOf(workspace, tabId(10)), spaceOf(workspace, tabId(11))]).toStrictEqual([
+      Option.none(),
+      Option.some(spaceId("home")),
+    ])
   })
 
   it("tracking a tab that already belongs to a Space again leaves it there", () => {

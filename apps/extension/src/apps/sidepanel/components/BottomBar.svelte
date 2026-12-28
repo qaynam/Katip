@@ -2,6 +2,7 @@
   import type { SpaceId } from "#modules/space"
   import type { SpaceView } from "#protocol"
   import { edgeAt, slotAt } from "../logic/drag-drop"
+  import { unseenBadgeText } from "../logic/live-folders"
   import { pointRect } from "../logic/menu-position"
   import { newSpaceDraft } from "../logic/space-draft"
   import { getSidebarContext } from "../state/sidebar-context"
@@ -19,6 +20,14 @@
   const t = $derived(ctx.translator.t)
 
   const isDraftShown = $derived(ctx.spaceDraft.isShownWith(activeSpaceId))
+
+  let newMediaCount = $state(0)
+  $effect(() => ctx.newMedia.watch((count) => (newMediaCount = count)))
+  const mediaLabel = $derived(
+    newMediaCount === 0
+      ? t("sidepanel.media.open")
+      : t("sidepanel.media.openWithNew", { count: newMediaCount }),
+  )
 
   const switchTo = (spaceId: SpaceId) => {
     ctx.spaceDraft.discard()
@@ -86,7 +95,24 @@
 </script>
 
 <footer class="bottom-bar">
-  <DownloadsButton />
+  <div class="start">
+    <DownloadsButton />
+    <button
+      class="icon-button"
+      type="button"
+      aria-label={mediaLabel}
+      onclick={() => void ctx.run({ _tag: "OpenMediaPage", windowId: ctx.view.windowId })}
+      onpointerenter={(event) =>
+        ctx.tooltip.schedule({ title: mediaLabel }, { x: event.clientX, y: event.clientY })}
+      onpointermove={(event) => ctx.tooltip.follow({ x: event.clientX, y: event.clientY })}
+      onpointerleave={() => ctx.tooltip.hide()}
+    >
+      <Icon name="image" />
+      {#if newMediaCount > 0}
+        <span class="badge" aria-hidden="true">{unseenBadgeText(newMediaCount)}</span>
+      {/if}
+    </button>
+  </div>
 
   <nav class="marks" aria-label={t("sidepanel.space.switcher")}>
     <ul bind:this={markList} ondragover={onListDragOver} {@attach scrollHorizontally}>
@@ -137,23 +163,39 @@
     </ul>
   </nav>
 
-  <button
-    class="icon-button"
-    type="button"
-    aria-label={t("sidepanel.space.create")}
-    onclick={openNewSpace}
-  >
-    <Icon name="plus" />
-  </button>
+  <div class="end">
+    <button
+      class="icon-button"
+      type="button"
+      aria-label={t("sidepanel.space.create")}
+      onclick={openNewSpace}
+    >
+      <Icon name="plus" />
+    </button>
+  </div>
 </footer>
 
 <style>
+  /* Not laid out in a row: the buttons on either side differ in number, and would push the marks
+     off the middle */
   .bottom-bar {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
     align-items: center;
     gap: 4px;
     height: 44px;
     padding: 0 8px 4px;
+  }
+
+  .start,
+  .end {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .end {
+    justify-content: flex-end;
   }
 
   .icon-button {
@@ -177,9 +219,31 @@
     color: var(--text);
   }
 
+  .icon-button:has(.badge) {
+    position: relative;
+  }
+
+  .badge {
+    position: absolute;
+    top: 0;
+    inset-inline-end: -2px;
+    box-sizing: border-box;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--danger);
+    color: rgb(255 255 255);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 15px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+
   .marks {
     display: flex;
-    flex: 1;
     justify-content: center;
     min-width: 0;
   }

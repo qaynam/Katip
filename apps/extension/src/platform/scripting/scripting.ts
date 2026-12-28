@@ -17,6 +17,11 @@ export class Scripting extends Context.Service<
       func: (...args: Args) => void,
       args: Args,
     ): Effect.Effect<void, BrowserApiError>
+    evaluateFunction<const Args extends ReadonlyArray<unknown>>(
+      tabId: TabId,
+      func: (...args: Args) => unknown,
+      args: Args,
+    ): Effect.Effect<unknown, BrowserApiError>
   }
 >()("katip/platform/scripting/Scripting") {
   static readonly layer = Layer.succeed(
@@ -34,6 +39,18 @@ export class Scripting extends Context.Service<
             catch: (cause) => new BrowserApiError({ api: "scripting.executeScript", cause }),
           }),
         ),
+      evaluateFunction: (tabId, func, args) =>
+        Effect.tryPromise({
+          try: async () => {
+            const [frame] = await chrome.scripting.executeScript<[...typeof args], unknown>({
+              target: { tabId },
+              func,
+              args: [...args],
+            })
+            return frame?.result
+          },
+          catch: (cause) => new BrowserApiError({ api: "scripting.executeScript", cause }),
+        }),
     }),
   )
 }

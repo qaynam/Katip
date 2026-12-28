@@ -25,12 +25,14 @@
     noUpdateAnnouncements,
     type UpdateAnnouncements,
   } from "./connection/update-announcements"
+  import { type NewMedia, noNewMedia } from "./connection/new-media"
   import type { UpdateNotices } from "./connection/update-notices"
   import type { ReleaseCounts, UpdateNews } from "./logic/update-news"
   import { noFaviconResolver, type FaviconResolver } from "./logic/favicon"
   import { findActiveSpace } from "./logic/view-queries"
   import { BodyPanelController } from "./state/body-panel.svelte"
   import { PendingActivation } from "./state/pending-activation.svelte"
+  import { PendingSpaceSetup } from "./state/space-setup.svelte"
   import { ShownTranslator } from "./state/shown-translator.svelte"
   import { ToastQueue } from "./state/toast-queue.svelte"
 
@@ -40,6 +42,8 @@
     /** What tabs' pages know of the outputs. None reachable when not given. */
     pageOutputs?: PageOutputAccess
     downloads: Downloads
+    /** How many screenshots are yet to be seen on the Media page. None when not given. */
+    newMedia?: NewMedia
     localePreferences: LocalePreferences
     /**
      * Language tags in order of preference, like `navigator.languages`. Used when the language
@@ -66,6 +70,7 @@
     originAccess,
     pageOutputs = noPageOutputs,
     downloads,
+    newMedia = noNewMedia,
     localePreferences,
     browserLanguages,
     loadTranslator,
@@ -135,6 +140,7 @@
   const activeSpace = $derived(view === null ? null : Option.getOrNull(findActiveSpace(view)))
   const toasts = new ToastQueue()
   const bodyPanel = new BodyPanelController()
+  const spaceSetup = new PendingSpaceSetup()
 
   $effect(() =>
     connection.listen((event) => {
@@ -148,8 +154,11 @@
           "info",
           tabId === undefined ? undefined : () => void run({ _tag: "ActivateTab", tabId }),
         )
-      } else if (event._tag === "ShowPanel") bodyPanel.show(event.panel)
-      else if (receivedView !== null) sidePanel.close(receivedView.windowId)
+      } else if (event._tag === "ShowPanel") {
+        if (event.panel === "SpaceTheme")
+          spaceSetup.requestForShown({ rename: false, editTheme: true })
+        else bodyPanel.show(event.panel)
+      } else if (receivedView !== null) sidePanel.close(receivedView.windowId)
     }),
   )
 
@@ -180,10 +189,12 @@
     {run}
     {toasts}
     {bodyPanel}
+    {spaceSetup}
     {translator}
     {originAccess}
     {pageOutputs}
     {downloads}
+    {newMedia}
     {faviconUrl}
     {scrollPositions}
     {sidePanel}

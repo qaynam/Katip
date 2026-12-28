@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte"
+  import { onMount, tick } from "svelte"
   import type { SpotlightMessageKey, Translator } from "#modules/i18n"
   import {
     SPOTLIGHT_LAYOUTS,
@@ -9,11 +9,12 @@
   } from "#modules/spotlight"
   import type { ColorScheme, SpaceTheme } from "#modules/theme"
   import type { TabId } from "#platform/browser"
-  import type { SpotlightMode, SpotlightResult } from "#protocol"
+  import type { SpotlightMode, SpotlightResult, SpotlightTarget } from "#protocol"
   import CommandGlyph from "./components/CommandGlyph.svelte"
   import ResultRow from "./components/ResultRow.svelte"
   import SearchGlyph from "./components/SearchGlyph.svelte"
   import type { SearchResponse, SpotlightConnection } from "./connection/spotlight-connection"
+  import { actionGlyphOf } from "./logic/action-glyph"
   import { addressSuggestionOf, fieldTextOf } from "./logic/address-completion"
   import { spotlightAppearance } from "./logic/appearance"
   import type { FaviconResolver } from "./logic/favicon"
@@ -21,11 +22,17 @@
     type BangMode,
     bangModeOf,
     bangModeOnChoosing,
-    entersHistoryMode,
     isMatchedCandidate,
+    listModeOnChoosing,
     opensSidePanel,
     searchTextIn,
   } from "./logic/result-display"
+  import {
+    type Naming,
+    namingOnChoosing,
+    namingPlaceholderOf,
+    namingResultsOf,
+  } from "./logic/naming"
   import { selectionStepOf, stepSelection } from "./logic/selection"
   import type { ScreenRect } from "../switcher/logic/page-rect"
   import { currentSystemScheme, watchSystemScheme } from "./state/system-scheme"
@@ -58,11 +65,17 @@
      * of the active tab, for a Spotlight opened to edit it. Empty otherwise.
      */
     initialQuery?: string
+    target?: SpotlightTarget
     /**
      * Where the page of `tabId` shows on the screen, in the screen's coordinates; null when that
      * can't be told.
      */
     pageRectOf?: (tabId: TabId) => Promise<ScreenRect | null>
+    /**
+     * Copies `picture`, a PNG data URL, to the clipboard. Resolves to whether it could; never
+     * rejects.
+     */
+    copyPicture?: (picture: string) => Promise<boolean>
   }
 
   const {
@@ -75,7 +88,9 @@
     openSidePanel,
     initialSpaceTheme = null,
     initialQuery = "",
+    target = "NewTab",
     pageRectOf = () => Promise.resolve(null),
+    copyPicture = () => Promise.resolve(false),
   }: Props = $props()
   const t = $derived(translator.t)
 
@@ -89,8 +104,10 @@
   // svelte-ignore state_referenced_locally
   let query = $state(initialQuery)
   let mode = $state<ListMode>("All")
+  const openTarget = $derived<SpotlightTarget>(mode === "Split" ? "SplitView" : target)
   // The site a bang put Spotlight in: what is typed then searches that site
   let bangMode = $state.raw<BangMode | null>(null)
+  let naming = $state.raw<Naming | null>(null)
   let results = $state.raw<ReadonlyArray<SpotlightResult>>([])
   // Only the theme it opened with: from the first results on, each response brings the theme
   // svelte-ignore state_referenced_locally
@@ -138,13 +155,22 @@
   const collapses = $derived(SPOTLIGHT_LAYOUTS[size].collapses)
   // Until something is typed, commands are asked for, or there is something to say
   const isCollapsed = $derived(
-    collapses && mode === "All" && bangMode === null && query === "" && notice === null,
+    collapses &&
+      mode === "All" &&
+      bangMode === null &&
+      naming === null &&
+      query === "" &&
+      notice === null,
   )
   $effect(() => {
     if (collapses) setCollapsed(isCollapsed)
   })
   const hasMatches = $derived(results.some(isMatchedCandidate))
   const fieldText = $derived.by(() => {
+    if (naming !== null) {
+      const asked = namingPlaceholderOf(naming, translator)
+      return { label: asked, placeholder: asked }
+    }
     if (mode === "Actions") {
       return {
         label: t("spotlight.commands.label"),
@@ -155,6 +181,12 @@
       return {
         label: t("spotlight.history.label"),
         placeholder: t("spotlight.history.placeholder"),
+      }
+    }
+    if (mode === "Split" && bangMode === null) {
+      return {
+        label: t("spotlight.split.label"),
+        placeholder: t("spotlight.split.placeholder"),
       }
     }
     if (bangMode !== null) {
@@ -201,6 +233,7 @@
     response: SearchResponse | null,
   ) => {
     isSearching = false
+    if (naming !== null) return
     if (response === null) {
       notice = t("spotlight.unreachable")
       return
@@ -254,7 +287,8 @@
 
   // What to search for is typed next, so the site is entered rather than anything opened
   const enterBangMode = (site: BangMode) => {
-    mode = "All"
+    // Not taken out of Split mode: the site's page then opens on the right too
+    if (mode !== "Split") mode = "All"
     bangMode = site
     query = ""
     input?.focus()
@@ -268,11 +302,46 @@
     void searchTyped()
   }
 
+  // Not left to a search: the one result is the command run with what's typed
+  const showNaming = (asked: Naming) => {
+    results = namingResultsOf(asked, query, translator)
+    selectedIndex = 0
+  }
+
+  const enterNaming = async (asked: Naming) => {
+    naming = asked
+    mode = "All"
+    bangMode = null
+    completion = ""
+    notice = null
+    query = asked.action.name
+    // Not shown when they come: answers still on their way are to what was typed to find the command
+    latestSearch++
+    isSearching = false
+    hasLoaded = true
+    showNaming(asked)
+    await tick()
+    input?.focus()
+    input?.select()
+  }
+
+  const leaveNaming = () => {
+    naming = null
+    query = ""
+    void search("", "All")
+  }
+
   let isChoosing = false
   const choose = async (result: SpotlightResult | undefined) => {
     if (result === undefined || isChoosing) return
-    if (entersHistoryMode(result)) {
-      enterHistoryMode()
+    const asked = naming === null ? namingOnChoosing(result) : null
+    if (asked !== null) {
+      void enterNaming(asked)
+      return
+    }
+    const listMode = listModeOnChoosing(result)
+    if (listMode !== null) {
+      enterListMode(listMode)
       return
     }
     const site = bangModeOnChoosing(result)
@@ -282,16 +351,25 @@
     }
     if (opensSidePanel(result)) openSidePanel()
     isChoosing = true
-    const outcome = await connection.choose(result)
+    const outcome = await connection.choose(result, openTarget)
     isChoosing = false
     if (outcome === null) notice = t("spotlight.unreachable")
     else if (outcome._tag === "Succeeded") close()
-    else notice = outcome.reason
+    else if (outcome._tag === "ScreenshotKept") {
+      const { tabId, mediaId, picture } = outcome
+      const copied = picture === null ? null : await copyPicture(picture)
+      await connection.tellScreenshotCopied(tabId, mediaId, copied)
+      close()
+    } else notice = outcome.reason
   }
 
   // Enter typed right after the text means that text, not the answer still shown for the text before
   // it. When that text's answer never comes, the results shown are for other text and open nothing
   const chooseSelected = async () => {
+    if (naming !== null) {
+      void choose(results[selectedIndex])
+      return
+    }
     while (isSearching) await latestSearchSettled
     if (shownSearch === latestSearch) void choose(results[selectedIndex])
   }
@@ -301,11 +379,11 @@
     void search(query, next)
   }
 
-  // Not kept as the first search of the history: what was typed was meant to find the command
-  const enterHistoryMode = () => {
+  // Not kept as the first search of the mode: what was typed was meant to find the command
+  const enterListMode = (next: ListMode) => {
     query = ""
     input?.focus()
-    switchMode("History")
+    switchMode(next)
   }
 
   const hasModifier = (event: KeyboardEvent) =>
@@ -335,6 +413,10 @@
         return
       case "Tab":
         if (hasModifier(event)) return
+        if (naming !== null) {
+          event.preventDefault()
+          return
+        }
         // Never left to the browser: it would move the focus out of the search field, where
         // nothing else is meant to be reached with Tab
         event.preventDefault()
@@ -342,6 +424,12 @@
         else if (query === "" && mode === "All" && bangMode === null) switchMode("Actions")
         return
       case "Backspace":
+        if (naming !== null) {
+          if (query !== "") return
+          event.preventDefault()
+          leaveNaming()
+          return
+        }
         if (bangMode !== null && query === "") {
           event.preventDefault()
           leaveBangMode(bangMode)
@@ -358,7 +446,8 @@
       case "Escape":
         event.preventDefault()
         // Back to what was typed, as the browser's address bar goes back from a suggestion
-        if (shownText !== query + completion) selectedIndex = 0
+        if (naming !== null) leaveNaming()
+        else if (shownText !== query + completion) selectedIndex = 0
         else if (completion !== "") completion = ""
         else if (bangMode !== null) leaveBangMode(bangMode)
         else if (mode !== "All") switchMode("All")
@@ -436,7 +525,19 @@
           <CommandGlyph glyph="clock" size={14} />
           {t("spotlight.history.badge")}
         </span>
-      {:else if bangMode !== null}
+      {:else if mode === "Split"}
+        <span class="mode-chip icon-chip">
+          <CommandGlyph glyph="split" size={14} />
+          {t("spotlight.split.badge")}
+        </span>
+      {/if}
+      {#if naming !== null}
+        <span class="mode-chip icon-chip">
+          <CommandGlyph glyph={actionGlyphOf(naming.action)} size={14} />
+          {naming.title}
+        </span>
+      {/if}
+      {#if bangMode !== null}
         {@const icon = faviconUrl(bangMode.iconPageUrl)}
         <span class="mode-chip icon-chip">
           {#if icon !== null}<img src={icon} alt="" width="14" height="14" />{/if}
@@ -459,6 +560,11 @@
         value={shownText}
         oninput={(event) => {
           const typed = event.currentTarget.value
+          if (naming !== null) {
+            query = typed
+            showNaming(naming)
+            return
+          }
           typedAtEnd =
             event instanceof InputEvent &&
             event.inputType === "insertText" &&
@@ -517,9 +623,9 @@
                 isSelected={index === selectedIndex}
                 now={respondedAt}
                 {translator}
-                showsKind={mode === "All"}
+                showsKind={mode === "All" || mode === "Split"}
                 terms={answeredTerms}
-                target={completesAddress ? "CurrentTab" : "NewTab"}
+                target={openTarget}
                 {faviconUrl}
                 onchoose={() => choose(result)}
                 onpoint={() => {

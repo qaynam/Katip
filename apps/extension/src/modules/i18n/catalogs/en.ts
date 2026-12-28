@@ -8,6 +8,7 @@ import { switcher } from "./en/switcher"
 import { background } from "./en/background"
 import { manifest } from "./en/manifest"
 import { onboarding } from "./en/onboarding"
+import { media } from "./en/media"
 
 export const en = {
   ...common,
@@ -19,4 +20,5 @@ export const en = {
   ...background,
   ...manifest,
   ...onboarding,
+  ...media,
 } as const satisfies Readonly<Record<string, Message>>

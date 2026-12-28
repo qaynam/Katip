@@ -9,8 +9,8 @@ import {
   bangModeOf,
   bangModeOnChoosing,
   displayOf,
-  entersHistoryMode,
   isMatchedCandidate,
+  listModeOnChoosing,
   searchTextIn,
 } from "./result-display"
 
@@ -409,29 +409,44 @@ describe("the site a result puts Spotlight in", () => {
   })
 })
 
-describe("history mode", () => {
-  it("is entered on choosing the command that searches history, and no other", () => {
-    const commandOf = (action: Extract<SpotlightResult, { _tag: "Action" }>["action"]) =>
-      ({ _tag: "Action", action, title: "", shortcut: null }) as const
+describe("the modes choosing puts Spotlight in", () => {
+  const commandOf = (action: Extract<SpotlightResult, { _tag: "Action" }>["action"]) =>
+    ({ _tag: "Action", action, title: "", shortcut: null }) as const
 
+  it("are history mode for Search History and split mode for Open in Split View, and none for anything else", () => {
     expect([
-      entersHistoryMode(commandOf({ _tag: "SearchHistory" })),
-      entersHistoryMode(commandOf({ _tag: "OpenSettings" })),
-      entersHistoryMode({
+      listModeOnChoosing(commandOf({ _tag: "SearchHistory" })),
+      listModeOnChoosing(commandOf({ _tag: "OpenInSplitView" })),
+      listModeOnChoosing(commandOf({ _tag: "OpenSettings" })),
+      listModeOnChoosing({
         _tag: "History",
         title: "",
         url: "https://a.example/",
         lastVisitedAt: 0,
       }),
-    ]).toStrictEqual([true, false, false])
+    ]).toStrictEqual(["History", "Split", null, null])
   })
+})
 
+describe("history mode", () => {
   it("without the history permission, offers to turn history search on in the settings", () => {
     const shown = display({ _tag: "TurnOnHistorySearch" })
 
     expect([shown.title, shown.detail, shown.icon]).toStrictEqual([
       "Turn On History Search in Settings",
       "The Command Palette needs your permission to read your browsing history",
+      { _tag: "Glyph", glyph: "settings" },
+    ])
+  })
+})
+
+describe("a file while the browser doesn't let Katip open file URLs", () => {
+  it("offers to allow it in the extension settings", () => {
+    const shown = display({ _tag: "AllowFileUrls" })
+
+    expect([shown.title, shown.detail, shown.icon]).toStrictEqual([
+      "Allow Access to File URLs in Extension Settings",
+      "The Command Palette needs your permission to open files on this computer",
       { _tag: "Glyph", glyph: "settings" },
     ])
   })
@@ -453,9 +468,18 @@ describe("opening a URL and searching the web", () => {
     expect([shown.title, shown.kindLabel]).toStrictEqual(["https://example.com", "Open"])
   })
 
-  it("opening a URL says it opens in a new tab, or in this tab while an address is edited", () => {
+  it("opening a file shows the letters of its name, as the address bar does", () => {
+    const shown = display({
+      _tag: "OpenUrl",
+      url: "file:///Users/me/%E8%B3%87%E6%96%99/a%20b.pdf",
+    })
+
+    expect(shown.title).toBe("file:///Users/me/資料/a%20b.pdf")
+  })
+
+  it("opening a URL says it opens in a new tab, in this tab while an address is edited, or on the right in split mode", () => {
     expect(
-      (["NewTab", "CurrentTab"] as const).map(
+      (["NewTab", "CurrentTab", "SplitView"] as const).map(
         (target) =>
           displayOf(
             { _tag: "OpenUrl", url: "https://example.com" },
@@ -464,7 +488,7 @@ describe("opening a URL and searching the web", () => {
             target,
           ).detail,
       ),
-    ).toStrictEqual(["Open in a new tab", "Open in this tab"])
+    ).toStrictEqual(["Open in a new tab", "Open in this tab", "Open on the right"])
   })
 
   it("searching the web takes the query as the title and is of the web search kind", () => {

@@ -155,3 +155,30 @@ describe("Creating a Space", () => {
     expect(screen.queryByRole("dialog", { name: "Theme" })).toBeNull()
   })
 })
+
+describe("The media button", () => {
+  it("opens the media page in the side panel's window", async () => {
+    const { connection } = await renderSidebar(sidebarView({ spaces: [work] }))
+
+    await fireEvent.click(screen.getByRole("button", { name: "Media" }))
+
+    expect(commandsOf(connection.sentCommands, "OpenMediaPage")).toStrictEqual([
+      { _tag: "OpenMediaPage", windowId: sidebarView({ spaces: [work] }).windowId },
+    ])
+  })
+
+  it("shows how many screenshots are yet to be seen, and none once they're seen", async () => {
+    const { newMedia } = await renderSidebar(sidebarView({ spaces: [work] }), { newMedia: 3 })
+    const media = screen.getByRole("button", { name: "Media, 3 new" })
+    const shownAtFirst = media.querySelector(".badge")?.textContent
+
+    newMedia.set(0)
+    await tick()
+
+    expect([
+      shownAtFirst,
+      media.getAttribute("aria-label"),
+      media.querySelector(".badge"),
+    ]).toStrictEqual(["3", "Media", null])
+  })
+})

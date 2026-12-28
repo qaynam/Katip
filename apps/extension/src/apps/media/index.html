@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Katip</title>
+    <!-- Not left white until the script has read the settings: in dark mode the page would flash -->
+    <style>
+      html {
+        min-height: 100%;
+        color-scheme: light dark;
+        background: linear-gradient(in oklab 170deg, rgb(227 224 219) 15%, rgb(216 224 231) 100%);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        html {
+          background: linear-gradient(in oklab 170deg, rgb(36 35 31) 15%, rgb(31 36 40) 100%);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

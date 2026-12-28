@@ -1,5 +1,6 @@
 import { Clock, Context, Effect, Layer, Ref, Semaphore } from "effect"
-import { BrowserApiError, type WindowId } from "#platform/browser"
+import { BrowserApiError, type TabId, type WindowId } from "#platform/browser"
+import { framePlanOf, measurePage, restorePage, scrollPageTo, stitchFrames } from "./full-page"
 
 /** How wide a preview is drawn, in pixels, whatever the size of the page it was taken of. */
 export const PREVIEW_WIDTH = 480
@@ -20,6 +21,9 @@ const base64Of = (bytes: Uint8Array): string => {
   return btoa(binary)
 }
 
+const dataUrlOf = async (blob: Blob) =>
+  `data:${blob.type};base64,${base64Of(new Uint8Array(await blob.arrayBuffer()))}`
+
 const shrink = async (capturedDataUrl: string): Promise<string> => {
   const bitmap = await createImageBitmap(await (await fetch(capturedDataUrl)).blob())
   const width = Math.min(PREVIEW_WIDTH, bitmap.width)
@@ -27,9 +31,26 @@ const shrink = async (capturedDataUrl: string): Promise<string> => {
   const canvas = new OffscreenCanvas(width, height)
   canvas.getContext("2d")?.drawImage(bitmap, 0, 0, width, height)
   bitmap.close()
-  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: PREVIEW_QUALITY })
-  return `data:image/jpeg;base64,${base64Of(new Uint8Array(await blob.arrayBuffer()))}`
+  return dataUrlOf(await canvas.convertToBlob({ type: "image/jpeg", quality: PREVIEW_QUALITY }))
 }
+
+const inPage = <const Args extends ReadonlyArray<unknown>, R>(
+  tabId: TabId,
+  func: (...args: Args) => R,
+  args: Args,
+): Effect.Effect<Awaited<R>, BrowserApiError> =>
+  Effect.tryPromise({
+    try: async (): Promise<Awaited<R>> => {
+      const [frame] = await chrome.scripting.executeScript({
+        target: { tabId },
+        func: func as unknown as (...args: Array<unknown>) => R,
+        args: [...args],
+      })
+      if (frame === undefined) throw new Error("the page ran nothing")
+      return frame.result as Awaited<R>
+    },
+    catch: (cause) => new BrowserApiError({ api: "scripting.executeScript", cause }),
+  })
 
 export class TabCapture extends Context.Service<
   TabCapture,
@@ -44,6 +65,8 @@ export class TabCapture extends Context.Service<
      * another half a second apart at least, the most Chrome allows.
      */
     captureVisible(windowId: WindowId): Effect.Effect<string, BrowserApiError>
+    captureScreenshot(windowId: WindowId): Effect.Effect<string, BrowserApiError>
+    captureFullPage(tabId: TabId, windowId: WindowId): Effect.Effect<string, BrowserApiError>
   }
 >()("katip/platform/tab-capture/TabCapture") {
   static readonly layer = Layer.effect(
@@ -67,7 +90,36 @@ export class TabCapture extends Context.Service<
           }),
         )
 
+      const capturePng = (windowId: WindowId) =>
+        takeTurn(
+          Effect.tryPromise({
+            try: () => chrome.tabs.captureVisibleTab(windowId, { format: "png" }),
+            catch: (cause) => new BrowserApiError({ api: "tabs.captureVisibleTab", cause }),
+          }),
+        )
+
+      const captureFullPage = Effect.fnUntraced(function* (tabId: TabId, windowId: WindowId) {
+        const page = yield* inPage(tabId, measurePage, [])
+        const plan = framePlanOf(page)
+        const frames = yield* Effect.forEach(plan.tops, (top, index) =>
+          Effect.gen(function* () {
+            const scrolledTo = yield* inPage(tabId, scrollPageTo, [top, index > 0])
+            return { top: scrolledTo, image: yield* capturePng(windowId) }
+          }),
+        ).pipe(
+          Effect.ensuring(
+            Effect.ignore(inPage(tabId, restorePage, [page.scrollLeft, page.scrollTop])),
+          ),
+        )
+        return yield* Effect.tryPromise({
+          try: async () => dataUrlOf(await stitchFrames(frames, plan.height, page.viewportWidth)),
+          catch: (cause) => new BrowserApiError({ api: "tabs.captureVisibleTab", cause }),
+        })
+      })
+
       return TabCapture.of({
+        captureScreenshot: capturePng,
+        captureFullPage,
         captureVisible: (windowId) =>
           takeTurn(
             Effect.tryPromise({

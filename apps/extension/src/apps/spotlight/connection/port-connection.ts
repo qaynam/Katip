@@ -1,11 +1,6 @@
 import { Schema } from "effect"
 import type { WindowId } from "#platform/browser"
-import {
-  RequestId,
-  type SpotlightClientMessage,
-  SpotlightServerMessage,
-  type SpotlightTarget,
-} from "#protocol"
+import { RequestId, type SpotlightClientMessage, SpotlightServerMessage } from "#protocol"
 import type { SearchResponse, SpotlightConnection, SpotlightPicture } from "./spotlight-connection"
 
 /** The part of chrome.runtime.Port the connection uses. */
@@ -21,8 +16,6 @@ export interface SpotlightPortConnectionOptions {
   readonly openPort: () => SpotlightPort
   /** The window that opened Spotlight. */
   readonly callerWindowId: WindowId
-  /** Where a page or search chosen in Spotlight opens. */
-  readonly target: SpotlightTarget
   /**
    * How long to wait for a search response before resolving to null as if it never arrived.
    * Defaults to 5 seconds.
@@ -156,18 +149,24 @@ export const createSpotlightPortConnection = (
     },
     // No time limit: opening can queue behind other work in the background, and a limit would
     // report a failure for something that did open
-    choose: async (result) => {
+    choose: async (result, target) => {
       const reply = await ask(
         (requestId) => ({
           _tag: "Choose",
           requestId,
           windowId: options.callerWindowId,
           result,
-          target: options.target,
+          target,
         }),
         null,
       )
       return reply?._tag === "ChoiceSettled" ? reply.outcome : null
+    },
+    tellScreenshotCopied: async (tabId, mediaId, copied) => {
+      await ask(
+        (requestId) => ({ _tag: "ScreenshotCopied", requestId, tabId, mediaId, copied }),
+        2_000,
+      )
     },
     close: () => {
       const current = port

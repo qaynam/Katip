@@ -26,6 +26,7 @@
   import type { SpaceId } from "#modules/space"
   import type { CommandOutcome, SidebarCommand, SidebarView, SpaceView } from "#protocol"
   import type { Downloads } from "../connection/downloads"
+  import type { NewMedia } from "../connection/new-media"
   import type { OriginAccess } from "../connection/origin-access"
   import type { PageOutputAccess } from "../connection/page-outputs"
   import type { ScrollPositions } from "../connection/scroll-positions"
@@ -53,7 +54,7 @@
   import { PendingRename } from "../state/pending-rename.svelte"
   import { setSidebarContext } from "../state/sidebar-context"
   import { SpaceDraftController } from "../state/space-draft.svelte"
-  import { PendingSpaceSetup } from "../state/space-setup.svelte"
+  import type { PendingSpaceSetup } from "../state/space-setup.svelte"
   import { SpaceSlide } from "../state/space-slide"
   import { ThemeDraft } from "../state/theme-draft.svelte"
   import { ThemePickerController } from "../state/theme-picker.svelte"
@@ -84,10 +85,12 @@
     run: (command: SidebarCommand) => Promise<CommandOutcome>
     toasts: ToastQueue
     bodyPanel: BodyPanelController
+    spaceSetup: PendingSpaceSetup
     translator: Translator
     originAccess: OriginAccess
     pageOutputs: PageOutputAccess
     downloads: Downloads
+    newMedia: NewMedia
     faviconUrl: FaviconResolver
     scrollPositions: ScrollPositions
     sidePanel: SidePanel
@@ -103,10 +106,12 @@
     run,
     toasts,
     bodyPanel,
+    spaceSetup,
     translator,
     originAccess,
     pageOutputs,
     downloads,
+    newMedia,
     faviconUrl,
     scrollPositions,
     sidePanel,
@@ -146,7 +151,9 @@
     dialog,
     drag,
     pendingRename: new PendingRename(),
-    spaceSetup: new PendingSpaceSetup(),
+    get spaceSetup() {
+      return spaceSetup
+    },
     spaceDraft,
     themePicker,
     themeDraft,
@@ -171,6 +178,9 @@
     },
     get downloads() {
       return downloads
+    },
+    get newMedia() {
+      return newMedia
     },
     get sidePanel() {
       return sidePanel

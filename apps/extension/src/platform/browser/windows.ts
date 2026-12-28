@@ -1,11 +1,12 @@
 import { Array, Context, Effect, Layer, Option } from "effect"
 import { type BrowserApiError, callChrome, requirePresent } from "./browser-api-error"
-import type { WindowId } from "./ids"
+import type { TabId, WindowId } from "./ids"
 import { type BrowserWindow, fromChromeWindow } from "./window"
 
 export interface WindowCreateOptions {
   /** Omitted, the window opens one New Tab page. */
   readonly url?: string
+  readonly tabId?: TabId
   /** Defaults to `true`. */
   readonly focused?: boolean
   /**
@@ -66,6 +67,7 @@ export class Windows extends Context.Service<
         const raw = yield* callChrome("windows.create", () =>
           chrome.windows.create({
             url: options.url,
+            tabId: options.tabId,
             focused: options.focused,
             type: options.type,
             left: options.left,

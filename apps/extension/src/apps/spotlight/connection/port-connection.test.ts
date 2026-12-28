@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { WindowId } from "#platform/browser"
+import { MediaId } from "#modules/media"
+import { TabId, WindowId } from "#platform/browser"
 import { RequestId, type SpotlightClientMessage, type SpotlightServerMessage } from "#protocol"
 import { createSpotlightPortConnection, type SpotlightPort } from "./port-connection"
 
@@ -53,7 +54,6 @@ describe("search", () => {
     const connection = createSpotlightPortConnection({
       openPort: () => port,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
 
     const pending = connection.search("katip", "All")
@@ -72,7 +72,6 @@ describe("search", () => {
     const connection = createSpotlightPortConnection({
       openPort: () => port,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
 
     void connection.search("", "Actions")
@@ -85,7 +84,6 @@ describe("search", () => {
     const connection = createSpotlightPortConnection({
       openPort: () => port,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
 
     const first = connection.search("a", "All")
@@ -106,7 +104,6 @@ describe("search", () => {
     const connection = createSpotlightPortConnection({
       openPort: () => port,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
 
     const pending = connection.search("katip", "All")
@@ -121,7 +118,6 @@ describe("search", () => {
     const connection = createSpotlightPortConnection({
       openPort: () => port,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
 
     const pending = connection.search("katip", "All")
@@ -135,7 +131,6 @@ describe("search", () => {
     const connection = createSpotlightPortConnection({
       openPort,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
     void connection.search("a", "All")
     opened[0]?.dropFromBackground()
@@ -153,7 +148,6 @@ describe("search", () => {
     const connection = createSpotlightPortConnection({
       openPort,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
 
     void connection.search("katip", "All")
@@ -166,7 +160,6 @@ describe("search", () => {
     const connection = createSpotlightPortConnection({
       openPort,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
 
     const pending = connection.search("katip", "All")
@@ -190,7 +183,6 @@ describe("search", () => {
       const connection = createSpotlightPortConnection({
         openPort: () => port,
         callerWindowId: CALLER,
-        target: "NewTab",
         searchTimeoutMs: 1_000,
       })
 
@@ -206,7 +198,6 @@ describe("search", () => {
       const connection = createSpotlightPortConnection({
         openPort: () => port,
         callerWindowId: CALLER,
-        target: "NewTab",
         searchTimeoutMs: 1_000,
       })
       const pending = connection.search("katip", "All")
@@ -224,7 +215,6 @@ describe("search", () => {
         throw new Error("Extension context invalidated")
       },
       callerWindowId: CALLER,
-      target: "NewTab",
     })
 
     expect(await connection.search("katip", "All")).toBeNull()
@@ -232,16 +222,15 @@ describe("search", () => {
 })
 
 describe("choose", () => {
-  it("sends the chosen result with the window that opened Spotlight, and resolves with the outcome", async () => {
+  it("sends the chosen result with where to open it and the window that opened Spotlight, and resolves with the outcome", async () => {
     const port = fakePort()
     const connection = createSpotlightPortConnection({
       openPort: () => port,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
     const result = { _tag: "OpenUrl", url: "https://example.com/" } as const
 
-    const pending = connection.choose(result)
+    const pending = connection.choose(result, "SplitView")
     const [request] = port.sent
     port.deliver({
       _tag: "ChoiceSettled",
@@ -249,7 +238,7 @@ describe("choose", () => {
       outcome: { _tag: "Succeeded" },
     })
 
-    expect(request).toMatchObject({ _tag: "Choose", windowId: CALLER, result })
+    expect(request).toMatchObject({ _tag: "Choose", windowId: CALLER, result, target: "SplitView" })
     expect(await pending).toStrictEqual({ _tag: "Succeeded" })
   })
 
@@ -258,13 +247,47 @@ describe("choose", () => {
     const connection = createSpotlightPortConnection({
       openPort: () => port,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
 
-    const pending = connection.choose({ _tag: "SearchWeb", query: "katip" })
+    const pending = connection.choose({ _tag: "SearchWeb", query: "katip" }, "NewTab")
     port.dropFromBackground()
 
     expect(await pending).toBeNull()
+  })
+})
+
+describe("tellScreenshotCopied", () => {
+  it("tells whether the screenshot was copied, settling once it's heard", async () => {
+    const port = fakePort()
+    const connection = createSpotlightPortConnection({
+      openPort: () => port,
+      callerWindowId: CALLER,
+    })
+
+    let settled = false
+    const pending = connection
+      .tellScreenshotCopied(TabId.make(4), MediaId.make("shot"), true)
+      .then(() => (settled = true))
+    const [told] = port.sent
+    await Promise.resolve()
+    const settledBeforeHeard = settled
+    port.deliver({
+      _tag: "ChoiceSettled",
+      requestId: told?.requestId ?? -1,
+      outcome: { _tag: "Succeeded" },
+    })
+    await pending
+
+    expect([told, settledBeforeHeard]).toStrictEqual([
+      {
+        _tag: "ScreenshotCopied",
+        requestId: told?.requestId,
+        tabId: 4,
+        mediaId: "shot",
+        copied: true,
+      },
+      false,
+    ])
   })
 })
 
@@ -274,7 +297,6 @@ describe("close", () => {
     const connection = createSpotlightPortConnection({
       openPort: () => port,
       callerWindowId: CALLER,
-      target: "NewTab",
     })
     const pending = connection.search("katip", "All")
 

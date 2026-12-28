@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: November 19, 2026_
+_Last updated: December 28, 2026_
 
 Katip is a browser extension that organizes your tabs into Spaces in the side panel. This policy explains what data Katip handles and where it goes. In short: Katip has no server, collects nothing, and sends nothing to its developer or to anyone else.
 
@@ -12,14 +12,18 @@ Everything Katip keeps stays in your browser:
 - **Spaces, their colors, folder icons, live folder settings, the archive of closed tabs, and which tab belongs to which Space** are saved in the extension's local storage (`chrome.storage.local` and `chrome.storage.session`).
 - **The speaker chosen for each site**, by the speaker's name, is saved in the extension's local storage.
 - **Settings** are saved in `chrome.storage.sync`.
+- **Screenshots you keep in Media** are saved in the extension's IndexedDB, with what was read from the page as it was taken (its address, title and description, the text and links on the screen, the text you had selected, and where the page came from), the images you upload as backgrounds, and how each screenshot is edited. You can stop keeping the page's text and links with "Keep the page’s text" in Katip's settings. None of it is sent anywhere.
+- **Background photos**, once loaded, are kept in the extension's cache (Cache Storage).
 
 If you have turned on sync in your browser (for example Chrome Sync), your browser may sync your bookmarks and `chrome.storage.sync` to your other devices through your browser vendor's account. That is your browser's feature, governed by its own privacy policy; Katip itself sends nothing.
 
 ## Network requests
 
-Katip makes network requests only to check for updates and for live folders.
+Katip makes network requests only to check for updates, for live folders, and to load the photos offered as backgrounds for screenshots.
 
 **Update checks**: Katip installed from a release on GitHub asks `api.github.com` which release of Katip is the latest, the first time the side panel opens after your browser starts and whenever you press "Check for Updates" in Katip's settings. The request carries no data from Katip and no cookies; like any request, it lets GitHub see your IP address and your browser. You can turn the automatic check off in Katip's settings. Katip installed from the Chrome Web Store makes no such request, as the store updates it.
+
+**Background photos**: when you open the Image tab of a screenshot's background in Media, Katip loads the photos offered there from `katip.qaynam.dev`, Katip's website, and loads a photo in full when you choose it. The requests carry no data from Katip and no cookies; like any request, they let Cloudflare, which serves the website, see your IP address and your browser. A photo is kept in your browser once loaded, so it is loaded only once.
 
 **Live folders** make requests only after you create one and allow access to that site:
 
@@ -50,7 +54,7 @@ You can revoke these at any time from Katip's settings or from your browser's ex
 ## What Katip does not do
 
 - No analytics, tracking, telemetry or advertising.
-- No account, and no server operated by Katip's developer.
+- No account. Katip's website only serves the background photos; Katip sends it no data.
 - No sale or transfer of any user data to anyone.
 - No remotely hosted code: everything Katip runs is included in the extension package.
 
@@ -62,7 +66,7 @@ If this policy changes, the new version will be published at this address with a
 
 # プライバシーポリシー（日本語）
 
-_最終更新: 2026 年 11 月 19 日_
+_最終更新: 2026 年 12 月 28 日_
 
 Katip は、サイドパネルでタブを Space ごとに整理するブラウザの拡張機能です。Katip はサーバーを持たず、データを集めず、開発者を含む誰にも何も送りません。
 
@@ -74,14 +78,18 @@ Katip が保存するものは、すべてお使いのブラウザの中にあ�
 - **Space とその色、フォルダのアイコン、ライブフォルダの設定、閉じたタブのアーカイブ、タブと Space の対応**: 拡張機能のローカルストレージ（`chrome.storage.local`、`chrome.storage.session`）に保存します。
 - **サイトごとに選んだスピーカー**: スピーカーの名前を、拡張機能のローカルストレージに保存します。
 - **設定**: `chrome.storage.sync` に保存します。
+- **メディアに残したスクリーンショット**: 撮ったときにページから読んだもの（アドレス、タイトル、説明、画面に見えていた文字とリンク、選んでいた文字、ページの出どころ）、背景にアップロードした画像、スクリーンショットごとの編集と一緒に、拡張機能の IndexedDB に保存します。ページの文字とリンクは、Katip の設定の「ページの文字も残す」で残さないようにできます。どれもほかへは送りません。
+- **背景の写真**: 一度読み込んだ写真を、拡張機能のキャッシュ（Cache Storage）に保存します。
 
 ブラウザの同期（Chrome Sync など）を有効にしている場合、ブラウザがブックマークと `chrome.storage.sync` をほかの端末へ同期することがあります。これはブラウザの機能で、ブラウザ提供元のプライバシーポリシーに従います。Katip 自身は何も送りません。
 
 ## 通信
 
-Katip が通信するのは、アップデートの確認とライブフォルダのときだけです。
+Katip が通信するのは、アップデートの確認とライブフォルダ、スクリーンショットの背景の写真を読み込むときだけです。
 
 **アップデートの確認**: GitHub のリリースから入れた Katip は、ブラウザを起動して初めてサイドパネルを開いたときと、Katip の設定で「アップデートを確認」を押したときに、Katip の最新のリリースを `api.github.com` に問い合わせます。この通信は Katip のデータも Cookie も含みません。ほかの通信と同じく、IP アドレスとブラウザの種類は GitHub に伝わります。自動の確認は Katip の設定で止められます。Chrome ウェブストアから入れた Katip はストアが更新するので、この問い合わせをしません。
+
+**背景の写真**: メディアでスクリーンショットの背景の「画像」タブを開くと、そこに並べる写真を Katip のサイト `katip.qaynam.dev` から読み込みます。写真を選んだときは、その写真を大きいサイズでも読み込みます。この通信は Katip のデータも Cookie も含みません。ほかの通信と同じく、IP アドレスとブラウザの種類は、サイトを配信している Cloudflare に伝わります。読み込んだ写真はブラウザの中に残すので、同じ写真を読み込むのは一度だけです。
 
 **ライブフォルダ** は、ライブフォルダを作り、そのサイトへのアクセスを許可した後に限り通信します。
 
@@ -112,7 +120,7 @@ Katip が通信するのは、アップデートの確認とライブフォル�
 ## しないこと
 
 - 分析、トラッキング、テレメトリ、広告はありません。
-- アカウントはなく、開発者が運営するサーバーもありません。
+- アカウントはありません。Katip のサイトは背景の写真を配るだけで、Katip はそこにデータを送りません。
 - 利用者のデータを販売や譲渡しません。
 - 外部からコードを読み込みません。Katip が実行するものは、すべて拡張機能のパッケージに含まれています。
 

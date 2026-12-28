@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, type Layer, Option, Schema, type Scope } from "effect"
+import { MediaId } from "#modules/media"
 import { type TabId, Tabs, type WindowId } from "#platform/browser"
 import { FakeBrowser } from "#platform/browser-testing"
 import { FakeScripting } from "#platform/scripting"
@@ -76,14 +77,18 @@ const noticeSwitchingTo = (tabId: TabId) => ({
 })
 
 /** Clicks a notice on the page in `pageTabId`, and waits for the background to be done with it. */
-const clickNotice = Effect.fnUntraced(function* (pageTabId: TabId, tabId: TabId) {
+const clickNotice = Effect.fnUntraced(function* (pageTabId: TabId, click: TabId | PageNoticeClick) {
   const port = yield* (yield* FakeBrowser).connect(PAGE_NOTICE_PORT_NAME, {
     external: false,
     url: Option.some(PAGE_URL),
     origin: Option.some(new URL(PAGE_URL).origin),
     tabId: Option.some(pageTabId),
   })
-  yield* port.post(Schema.encodeSync(PageNoticeClick)({ _tag: "SwitchToTab", tabId }))
+  yield* port.post(
+    Schema.encodeSync(PageNoticeClick)(
+      typeof click === "number" ? { _tag: "SwitchToTab", tabId: click } : click,
+    ),
+  )
   yield* port.disconnected
 })
 
@@ -187,6 +192,23 @@ describe("telling of a tab opened in the background", () => {
             message: "Opened in a new tab",
             switchToTabId: opened.id,
           })
+        }),
+      ),
+  )
+
+  it.live(
+    "the edit button of a screenshot's notice opens it on the Media page, in the page's window",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { windowId, page } = yield* startOnPage({ noticesOn: false })
+
+          yield* clickNotice(page, { _tag: "EditMedia", mediaId: MediaId.make("shot") })
+
+          const shown = yield* Tabs.use((tabs) => tabs.query({ windowId, active: true }))
+          expect(shown.map((tab) => Option.getOrNull(tab.url))).toStrictEqual([
+            "chrome-extension://katip-test/media/index.html#shot",
+          ])
         }),
       ),
   )

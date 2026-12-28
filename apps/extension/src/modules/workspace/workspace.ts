@@ -70,6 +70,11 @@ export interface PlacementContext {
   readonly spaces: SpaceList
   readonly defaultSpaceId: Option.Option<SpaceId>
   readonly extensionOrigin: string
+  /**
+   * The addresses, up to their paths, of Katip's own pages that join a Space as any page does. Its
+   * other pages join none.
+   */
+  readonly ownPagesInSpaces: ReadonlyArray<string>
   readonly now: number
 }
 
@@ -145,8 +150,10 @@ export const isNewTabPage = (url: string) =>
   url.startsWith("chrome://newtab") ||
   url.startsWith("chrome://new-tab-page")
 
-const isTrackable = (tab: NewTab, extensionOrigin: string) =>
-  !tab.isChromePinned && !tab.url.startsWith(extensionOrigin)
+const isTrackable = (tab: NewTab, context: PlacementContext) =>
+  !tab.isChromePinned &&
+  (!tab.url.startsWith(context.extensionOrigin) ||
+    context.ownPagesInSpaces.some((page) => tab.url.startsWith(page)))
 
 const chooseSpace = (
   workspace: Workspace,
@@ -170,7 +177,7 @@ export const trackTab = (
   tab: NewTab,
   context: PlacementContext,
 ): Workspace => {
-  if (!isTrackable(tab, context.extensionOrigin) || Option.isSome(findTab(workspace, tab.tabId))) {
+  if (!isTrackable(tab, context) || Option.isSome(findTab(workspace, tab.tabId))) {
     return workspace
   }
   return Option.match(chooseSpace(workspace, tab, context), {

@@ -44,11 +44,7 @@ if (opening === null) {
   mount(App, {
     target: document.body,
     props: {
-      connection: createSpotlightPortConnection({
-        openPort,
-        callerWindowId,
-        target: targetOf(opening),
-      }),
+      connection: createSpotlightPortConnection({ openPort, callerWindowId }),
       faviconUrl,
       close: () => window.close(),
       openSidePanel: () => void chrome.sidePanel.open({ windowId: callerWindowId }).catch(() => {}),
@@ -56,7 +52,17 @@ if (opening === null) {
       size,
       initialSpaceTheme: spaceTheme,
       initialQuery: address ?? "",
+      target: targetOf(opening),
       pageRectOf,
+      copyPicture: async (picture) => {
+        try {
+          const file = await (await fetch(picture)).blob()
+          await navigator.clipboard.write([new ClipboardItem({ [file.type]: file })])
+          return true
+        } catch {
+          return false
+        }
+      },
       setCollapsed: (collapsed: boolean) => {
         // What the window has beyond the page is its title bar, whose height differs by system
         const titleBar = window.outerHeight - window.innerHeight

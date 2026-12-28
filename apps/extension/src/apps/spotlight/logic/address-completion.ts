@@ -103,7 +103,7 @@ export const addressSuggestionOf = (
  */
 export const fieldTextOf = (result: SpotlightResult | undefined): string | null => {
   if (result === undefined) return null
-  if (result._tag === "OpenUrl") return result.url
+  if (result._tag === "OpenUrl") return readableAddress(result.url)
   if (result._tag === "SearchWeb") return result.query
   const address = addressOf(result)
   return address === null ? null : readableAddress(address)

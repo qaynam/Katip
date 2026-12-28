@@ -8,6 +8,7 @@ import { switcher } from "./zh/switcher"
 import { background } from "./zh/background"
 import { manifest } from "./zh/manifest"
 import { onboarding } from "./zh/onboarding"
+import { media } from "./zh/media"
 
 export const zh: Catalog = {
   ...common,
@@ -19,4 +20,5 @@ export const zh: Catalog = {
   ...background,
   ...manifest,
   ...onboarding,
+  ...media,
 }

@@ -1,5 +1,6 @@
 export { EXPORT_PORT_NAME, ExportClientMessage, ExportServerMessage } from "./export-port"
 export { IMPORT_PORT_NAME, ImportClientMessage, ImportServerMessage } from "./import-port"
+export { MEDIA_PAGE_PATH, mediaIdOfHash, mediaPageUrl } from "./media-page"
 export { ONBOARDING_PAGE_PATH, onboardingPageUrl } from "./onboarding-page"
 export { PAGE_NOTICE_PORT_NAME, PageNoticeClick } from "./page-notice"
 export { historySearchSettingsUrl, SETTINGS_PAGE_PATH } from "./settings-page"

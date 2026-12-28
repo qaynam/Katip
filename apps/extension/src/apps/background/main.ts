@@ -8,7 +8,9 @@ import { KeyboardShortcuts } from "#platform/keyboard-shortcuts"
 import { Notifications } from "#platform/notifications"
 import { Permissions } from "#platform/permissions"
 import { Scripting } from "#platform/scripting"
+import { MediaStore } from "#platform/media-store"
 import { TabCapture } from "#platform/tab-capture"
+import { TabPages } from "#platform/tab-pages"
 import { exposeLogsForDevelopment } from "./dev-log"
 import { reloadOnRebuild } from "./dev-reload"
 import { ExtensionInfo } from "./extension-info"
@@ -37,6 +39,8 @@ const layer = applicationLayer.pipe(
       KeyboardShortcuts.layer,
       Scripting.layer,
       TabCapture.layer,
+      TabPages.layer,
+      MediaStore.layer,
       Notifications.layer,
       PageSound.layer(pageReports),
     ),

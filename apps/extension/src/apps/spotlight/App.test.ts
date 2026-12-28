@@ -1,8 +1,9 @@
 import "@testing-library/svelte/vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte"
 import { tick } from "svelte"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { type Locale, makeTranslator } from "#modules/i18n"
+import { MediaId } from "#modules/media"
 import { SpaceName } from "#modules/space"
 import type { SpotlightSize } from "#modules/spotlight"
 import { themeOf } from "#modules/theme"
@@ -58,6 +59,7 @@ const renderSpotlight = (
   options: FakeConnectionOptions = {},
   locale: Locale = "en",
   size: SpotlightSize = "Normal",
+  copyPicture: (picture: string) => Promise<boolean> = () => Promise.resolve(true),
 ) => {
   const connection = createFakeConnection(options)
   const close = vi.fn()
@@ -72,6 +74,7 @@ const renderSpotlight = (
       size,
       setCollapsed,
       openSidePanel,
+      copyPicture,
     },
   })
   return { connection, close, setCollapsed, openSidePanel, input: screen.getByRole("combobox") }
@@ -381,6 +384,52 @@ describe("choosing with the keyboard", () => {
     expect(close).not.toHaveBeenCalled()
   })
 
+  const kept = (picture: string | null) =>
+    ({
+      _tag: "ScreenshotKept",
+      tabId: TabId.make(4),
+      mediaId: MediaId.make("shot"),
+      picture,
+    }) as const
+
+  it("copies a screenshot kept to the clipboard, tells whether it could, then closes", async () => {
+    const copyPicture = vi.fn((_picture: string) => Promise.resolve(false))
+    const { connection, close, input } = renderSpotlight(
+      { respond: () => threeTabs, outcome: kept("data:image/png;base64,AA==") },
+      "en",
+      "Normal",
+      copyPicture,
+    )
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3))
+
+    await fireEvent.keyDown(input, { key: "Enter" })
+
+    await waitFor(() => expect(close).toHaveBeenCalled())
+    expect([copyPicture.mock.calls, connection.copiesTold]).toStrictEqual([
+      [["data:image/png;base64,AA=="]],
+      [{ tabId: 4, mediaId: "shot", copied: false }],
+    ])
+  })
+
+  it("leaves the clipboard alone for a screenshot kept without a picture to copy", async () => {
+    const copyPicture = vi.fn((_picture: string) => Promise.resolve(true))
+    const { connection, close, input } = renderSpotlight(
+      { respond: () => threeTabs, outcome: kept(null) },
+      "en",
+      "Normal",
+      copyPicture,
+    )
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3))
+
+    await fireEvent.keyDown(input, { key: "Enter" })
+
+    await waitFor(() => expect(close).toHaveBeenCalled())
+    expect([copyPicture.mock.calls, connection.copiesTold]).toStrictEqual([
+      [],
+      [{ tabId: 4, mediaId: "shot", copied: null }],
+    ])
+  })
+
   it("an Enter pressed while an input method is composing opens nothing", async () => {
     const { connection, input } = renderSpotlight({ respond: () => threeTabs })
     await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3))
@@ -529,6 +578,12 @@ describe("a command row", () => {
 
   it.each([
     ["opens the side panel for Open Downloads", "Open Downloads", { _tag: "OpenDownloads" }, 1],
+    [
+      "opens the side panel for Edit Space Theme, whose editor shows there",
+      "Edit Space Theme",
+      { _tag: "EditSpaceTheme" },
+      1,
+    ],
     [
       "opens the side panel for Toggle Sidebar while it is closed",
       "Toggle Sidebar",
@@ -919,6 +974,157 @@ describe("history mode", () => {
   })
 })
 
+describe("split mode", () => {
+  const openInSplitView: SpotlightResult = {
+    _tag: "Action",
+    action: { _tag: "OpenInSplitView" },
+    title: "Open in Split View",
+    shortcut: null,
+  }
+  const githubSuggestion: SpotlightResult = {
+    _tag: "BangSuggestion",
+    siteName: "GitHub",
+    trigger: "gh",
+    iconPageUrl: "https://github.com/",
+  }
+  const respondInSplit = (query: string, mode: SpotlightMode) =>
+    mode === "Split"
+      ? query === "!g"
+        ? [githubSuggestion]
+        : query === ""
+          ? [tab(2, "Calendar")]
+          : [webSearch(query)]
+      : [openInSplitView]
+
+  const field = () => screen.getByRole("combobox") as HTMLInputElement
+
+  const enterSplitMode = async (input: HTMLElement) => {
+    await type(input, "split")
+    await settle()
+    await fireEvent.keyDown(input, { key: "Enter" })
+    await settle()
+  }
+
+  it("is entered by choosing Open in Split View, before an empty field, running nothing", async () => {
+    const { connection, input } = renderSpotlight({ respond: respondInSplit })
+
+    await enterSplitMode(input)
+
+    expect([
+      field().value,
+      field().getAttribute("placeholder"),
+      screen.getByText("Split View", { selector: ".mode-chip" }) !== null,
+      connection.searches.at(-1),
+      connection.chosen,
+    ]).toStrictEqual([
+      "",
+      "Search or enter a URL to open on the right",
+      true,
+      { query: "", mode: "Split" },
+      [],
+    ])
+  })
+
+  it("lists the tabs that can go on the right before anything is typed, with their kind", async () => {
+    const { input } = renderSpotlight({ respond: respondInSplit })
+
+    await enterSplitMode(input)
+
+    expect([
+      optionNames().length,
+      screen.getByRole("option").querySelector(".kind")?.textContent,
+    ]).toStrictEqual([1, "Tab"])
+  })
+
+  it("opens what is chosen on the right of the tab", async () => {
+    const { connection, close, input } = renderSpotlight({ respond: respondInSplit })
+    await enterSplitMode(input)
+    await type(input, "effect ts")
+    await settle()
+
+    await fireEvent.keyDown(input, { key: "Enter" })
+
+    expect([connection.chosen, connection.targets]).toStrictEqual([
+      [webSearch("effect ts")],
+      ["SplitView"],
+    ])
+    await waitFor(() => expect(close).toHaveBeenCalled())
+  })
+
+  it("keeps opening on the right from a site a bang put it in", async () => {
+    const { connection, input } = renderSpotlight({ respond: respondInSplit })
+    await enterSplitMode(input)
+    await type(input, "!g")
+    await settle()
+
+    await fireEvent.keyDown(input, { key: "Tab" })
+    await settle()
+
+    expect([
+      screen.getByText("Split View", { selector: ".mode-chip" }) !== null,
+      screen.getByText("GitHub", { selector: ".mode-chip" }) !== null,
+      connection.searches.at(-1),
+    ]).toStrictEqual([true, true, { query: "!gh ", mode: "Site" }])
+  })
+
+  it("goes back to the usual search with Escape, instead of closing", async () => {
+    const { close, connection, input } = renderSpotlight({ respond: respondInSplit })
+    await enterSplitMode(input)
+
+    await fireEvent.keyDown(input, { key: "Escape" })
+
+    expect([
+      close.mock.calls.length,
+      connection.searches.at(-1),
+      screen.queryByText("Split View", { selector: ".mode-chip" }),
+    ]).toStrictEqual([0, { query: "", mode: "All" }, null])
+  })
+
+  it("goes back to the usual search with Backspace on an empty field", async () => {
+    const { connection, input } = renderSpotlight({ respond: respondInSplit })
+    await enterSplitMode(input)
+
+    await fireEvent.keyDown(input, { key: "Backspace" })
+
+    expect([connection.searches.at(-1), field().getAttribute("placeholder")]).toStrictEqual([
+      { query: "", mode: "All" },
+      "Search or enter a URL",
+    ])
+  })
+})
+
+describe("where what is chosen opens", () => {
+  it("is where Spotlight was opened to open it, outside split mode", async () => {
+    const connection = createFakeConnection({ respond: () => threeTabs })
+    render(App, {
+      props: {
+        connection,
+        faviconUrl: () => null,
+        close: vi.fn(),
+        translator: makeTranslator("en"),
+        size: "Normal",
+        setCollapsed: vi.fn(),
+        openSidePanel: vi.fn(),
+        target: "CurrentTab",
+      },
+    })
+    await settle()
+
+    await fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" })
+
+    expect(connection.targets).toStrictEqual(["CurrentTab"])
+  })
+
+  it("is a new tab when Spotlight is opened with no say", async () => {
+    const { connection, input } = renderSpotlight({ respond: () => threeTabs })
+    await settle()
+
+    await fireEvent.keyDown(input, { key: "Enter" })
+
+    expect(connection.targets).toStrictEqual(["NewTab"])
+  })
+})
+
 describe("a history row", () => {
   it("shows when the page was last visited", async () => {
     renderSpotlight({ respond: () => [historyPage("Blog post", 3)] })
@@ -1014,6 +1220,7 @@ describe("editing an address", () => {
         setCollapsed: vi.fn(),
         openSidePanel: vi.fn(),
         initialQuery: "https://a.example/page",
+        target: "CurrentTab",
       },
     })
     return { connection, input: screen.getByRole<HTMLInputElement>("combobox") }
@@ -1200,5 +1407,103 @@ describe("what's drawn behind the results", () => {
     await settle()
 
     expect(document.querySelector(".backdrop")).toBeNull()
+  })
+})
+
+describe("naming", () => {
+  const renameTab: SpotlightResult = {
+    _tag: "Action",
+    action: { _tag: "RenameTab", name: "Design notes" },
+    title: "Rename Tab",
+    shortcut: null,
+  }
+  const createSpace: SpotlightResult = {
+    _tag: "Action",
+    action: { _tag: "CreateSpace", name: "" },
+    title: "Create Space",
+    shortcut: null,
+  }
+  const field = () => screen.getByRole("combobox") as HTMLInputElement
+
+  const choose = async (input: HTMLElement, typed: string) => {
+    await type(input, typed)
+    await settle()
+    await fireEvent.keyDown(input, { key: "Enter" })
+    await settle()
+  }
+
+  it("asks for the tab's name as Rename Tab is chosen, starting from the name it has, running nothing yet", async () => {
+    const { connection, input } = renderSpotlight({ respond: () => [renameTab] })
+
+    await choose(input, "rename")
+
+    expect([
+      field().value,
+      field().getAttribute("placeholder"),
+      screen.getByText("Rename Tab", { selector: ".mode-chip" }) !== null,
+      optionNames(),
+      connection.chosen,
+    ]).toStrictEqual([
+      "Design notes",
+      "Tab name, or nothing for the page’s title",
+      true,
+      [expect.stringContaining("Rename to “Design notes”")],
+      [],
+    ])
+  })
+
+  it("runs the command with the name typed, searching for none of it", async () => {
+    const { connection, input } = renderSpotlight({ respond: () => [renameTab] })
+    await choose(input, "rename")
+    const searched = connection.searches.length
+
+    await type(input, "Reading list")
+    await settle()
+    await fireEvent.keyDown(input, { key: "Enter" })
+    await settle()
+
+    expect([connection.searches.length - searched, connection.chosen]).toStrictEqual([
+      0,
+      [
+        {
+          _tag: "Action",
+          action: { _tag: "RenameTab", name: "Reading list" },
+          title: "Rename to “Reading list”",
+          shortcut: null,
+        },
+      ],
+    ])
+  })
+
+  it("creates a Space with the name typed", async () => {
+    const { connection, input } = renderSpotlight({ respond: () => [createSpace] })
+    await choose(input, "space")
+
+    await type(input, "Work")
+    await settle()
+    await fireEvent.keyDown(input, { key: "Enter" })
+    await settle()
+
+    expect(
+      connection.chosen.map((result) => result._tag === "Action" && result.action),
+    ).toStrictEqual([{ _tag: "CreateSpace", name: "Work" }])
+  })
+
+  it("is left with Escape, or Backspace in the empty field, back to the usual search", async () => {
+    const left = async (key: "Escape" | "Backspace") => {
+      const { input } = renderSpotlight({ respond: () => [renameTab] })
+      await choose(input, "rename")
+      if (key === "Backspace") await type(input, "")
+      await fireEvent.keyDown(input, { key })
+      await settle()
+      const shown = [field().value, screen.queryByText("Rename Tab", { selector: ".mode-chip" })]
+      cleanup()
+      return shown
+    }
+
+    expect([await left("Escape"), await left("Backspace")]).toStrictEqual([
+      ["", null],
+      ["", null],
+    ])
   })
 })

@@ -24,6 +24,8 @@ export const background: CatalogSection<"background"> = {
   "background.archive.notFound": "アーカイブが見つかりません",
   "background.spotlight.noActiveSpace": "表示している Space がありません",
   "background.spotlight.cannotOpen": "開けませんでした",
+  "background.spotlight.fileUrlsOff":
+    "ファイルを開くには、Katip の拡張機能の設定でファイルの URL へのアクセスを許可してください",
   "background.operation.failed": "操作を完了できませんでした",
   "background.operation.timedOut": "時間内に完了しませんでした",
   "background.liveFolder.notFound": "ライブフォルダが見つかりません",

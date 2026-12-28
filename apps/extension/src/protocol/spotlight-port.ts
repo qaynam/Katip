@@ -2,6 +2,7 @@ import { Option, Schema } from "effect"
 import { Action } from "#modules/actions"
 import { FavoriteId } from "#modules/favorites"
 import { LocalePreference } from "#modules/i18n"
+import { MediaId } from "#modules/media"
 import { SpaceId, SpaceName } from "#modules/space"
 import { SpotlightSize } from "#modules/spotlight"
 import { SpaceTheme } from "#modules/theme"
@@ -20,10 +21,11 @@ const LOCALE_PARAM = "locale"
 const ADDRESS_PARAM = "address"
 
 /**
- * Where Spotlight opens a page or a search chosen in it: in a new tab, or in place of the page in
- * the active tab, for a Spotlight opened to edit that tab's address.
+ * Where Spotlight opens a page or a search chosen in it: in a new tab, in place of the page in the
+ * active tab for a Spotlight opened to edit that tab's address, or on the right of the active tab
+ * in a split view, for one chosen after the command to open in a split view.
  */
-export const SpotlightTarget = Schema.Literals(["NewTab", "CurrentTab"])
+export const SpotlightTarget = Schema.Literals(["NewTab", "CurrentTab", "SplitView"])
 export type SpotlightTarget = typeof SpotlightTarget.Type
 
 /**
@@ -44,7 +46,6 @@ export interface SpotlightOpening {
   readonly address: string | null
 }
 
-/** Where a Spotlight opened with `opening` opens what's chosen in it. */
 export const targetOf = (opening: SpotlightOpening): SpotlightTarget =>
   opening.address === null ? "NewTab" : "CurrentTab"
 
@@ -170,6 +171,7 @@ export const SpotlightResult = Schema.TaggedUnion({
   // Offered in history mode until the history permission is granted, which only the settings page
   // can ask for: choosing it opens the settings there
   TurnOnHistorySearch: {},
+  AllowFileUrls: {},
   OpenUrl: { url: Schema.String },
   SearchWeb: { query: Schema.String },
 })
@@ -177,6 +179,12 @@ export type SpotlightResult = typeof SpotlightResult.Type
 
 export const SpotlightOutcome = Schema.TaggedUnion({
   Succeeded: {},
+  /**
+   * A screenshot of `tabId` was kept as `mediaId`. Spotlight copies `picture`, a PNG data URL, to
+   * the clipboard when there is one, while it still has the focus the clipboard asks for, and
+   * tells with `ScreenshotCopied` before it closes.
+   */
+  ScreenshotKept: { tabId: TabId, mediaId: MediaId, picture: Schema.NullOr(Schema.String) },
   Failed: { reason: Schema.String },
 })
 export type SpotlightOutcome = typeof SpotlightOutcome.Type
@@ -186,9 +194,10 @@ export type SpotlightOutcome = typeof SpotlightOutcome.Type
  * commands, and lists every command when the query is empty. `Site` is for a query that starts
  * with a bang, typed in the site the bang put Spotlight in: it finds the site's search alone.
  * `History` searches only the browsing history, and lists the pages visited most recently when the
- * query is empty.
+ * query is empty. `Split` searches what can be shown beside the active tab in a split view, and
+ * lists the other tabs of its window when the query is empty.
  */
-export const SpotlightMode = Schema.Literals(["All", "Actions", "Site", "History"])
+export const SpotlightMode = Schema.Literals(["All", "Actions", "Site", "History", "Split"])
 export type SpotlightMode = typeof SpotlightMode.Type
 
 // windowId is the window that opened Spotlight, not Spotlight's own window
@@ -204,6 +213,16 @@ export const SpotlightClientMessage = Schema.TaggedUnion({
     windowId: WindowId,
     result: SpotlightResult,
     target: SpotlightTarget,
+  },
+  /**
+   * Tells whether the screenshot of a `ScreenshotKept` was copied, null when it wasn't to be, for
+   * the notice on its page to say. Answered with a `ChoiceSettled` that succeeded.
+   */
+  ScreenshotCopied: {
+    requestId: RequestId,
+    tabId: TabId,
+    mediaId: MediaId,
+    copied: Schema.NullOr(Schema.Boolean),
   },
 })
 export type SpotlightClientMessage = typeof SpotlightClientMessage.Type

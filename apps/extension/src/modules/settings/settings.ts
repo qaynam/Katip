@@ -74,6 +74,9 @@ export const Settings = withDefaultsOfAllFields(
      * to the front when clicked. Takes access to every site, asked for when it's turned on.
      */
     backgroundTabNotices: withDefault(Schema.Boolean, false),
+    keepPageTextWithScreenshots: withDefault(Schema.Boolean, true),
+    copyScreenshots: withDefault(Schema.Boolean, true),
+    openScreenshotsToEdit: withDefault(Schema.Boolean, false),
   }),
 )
 export type Settings = typeof Settings.Type

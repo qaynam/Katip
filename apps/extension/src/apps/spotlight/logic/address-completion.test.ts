@@ -106,7 +106,14 @@ describe("what the field shows for a result chosen with the arrow keys", () => {
       fieldTextOf({ _tag: "OpenUrl", url: "https://example.com/" }),
       fieldTextOf({ _tag: "SearchWeb", query: "cloudflare" }),
       fieldTextOf({ _tag: "TurnOnHistorySearch" }),
-    ]).toStrictEqual(["https://claude.ai/", "https://example.com/", "cloudflare", null])
+      fieldTextOf({ _tag: "AllowFileUrls" }),
+    ]).toStrictEqual(["https://claude.ai/", "https://example.com/", "cloudflare", null, null])
+  })
+
+  it("shows the letters of a file's name, as the address bar does", () => {
+    expect(
+      fieldTextOf({ _tag: "OpenUrl", url: "file:///Users/me/%E8%B3%87%E6%96%99/a%20b.pdf" }),
+    ).toBe("file:///Users/me/資料/a%20b.pdf")
   })
 
   it("shows the escaped letters of an address as the letters", () => {

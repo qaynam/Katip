@@ -167,5 +167,6 @@ export const SidebarCommand = Schema.Union([
   Schema.TaggedStruct("OpenSpotlight", { windowId: WindowId }),
   // Opens the browser's own list of every download as a temporary tab in the window's active Space
   Schema.TaggedStruct("OpenDownloadsPage", { windowId: WindowId }),
+  Schema.TaggedStruct("OpenMediaPage", { windowId: WindowId }),
 ])
 export type SidebarCommand = typeof SidebarCommand.Type

@@ -2,6 +2,7 @@ import { createContext } from "svelte"
 import type { Translator } from "#modules/i18n"
 import type { CommandOutcome, SidebarCommand, SidebarView, SpaceView } from "#protocol"
 import type { Downloads } from "../connection/downloads"
+import type { NewMedia } from "../connection/new-media"
 import type { OriginAccess } from "../connection/origin-access"
 import type { PageOutputAccess } from "../connection/page-outputs"
 import type { SidePanel } from "../connection/side-panel"
@@ -47,6 +48,7 @@ export interface SidebarContext {
   readonly originAccess: OriginAccess
   readonly pageOutputs: PageOutputAccess
   readonly downloads: Downloads
+  readonly newMedia: NewMedia
   readonly sidePanel: SidePanel
   readonly liveFolderDialog: LiveFolderDialogController
   readonly soundDialog: SoundDialogController

@@ -31,6 +31,8 @@ export const sidepanel: CatalogSection<"sidepanel"> = {
   "sidepanel.space.nameLabel": "空间名称",
   "sidepanel.space.switcher": "切换空间",
   "sidepanel.space.create": "新建空间",
+  "sidepanel.media.open": "媒体",
+  "sidepanel.media.openWithNew": "媒体（{count} 个新项目）",
   "sidepanel.space.draft": "新空间",
   "sidepanel.space.draftHint": "输入名称后按 Enter 即可创建。",
   "sidepanel.space.draftCreate": "创建",

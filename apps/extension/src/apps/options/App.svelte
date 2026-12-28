@@ -705,6 +705,44 @@
             {faviconUrl}
             onsave={(saved) => announce(saved ? "Saved" : "SaveFailed")}
           />
+          <SettingsSection heading={t("options.screenshots.heading")}>
+            <SettingRow
+              label={t("options.screenshots.copy.label")}
+              description={t("options.screenshots.copy.description")}
+            >
+              {#snippet children(control)}
+                <Switch
+                  {...control}
+                  checked={current.copyScreenshots}
+                  onchange={(checked) => save({ copyScreenshots: checked })}
+                />
+              {/snippet}
+            </SettingRow>
+            <SettingRow
+              label={t("options.screenshots.openEditor.label")}
+              description={t("options.screenshots.openEditor.description")}
+            >
+              {#snippet children(control)}
+                <Switch
+                  {...control}
+                  checked={current.openScreenshotsToEdit}
+                  onchange={(checked) => save({ openScreenshotsToEdit: checked })}
+                />
+              {/snippet}
+            </SettingRow>
+            <SettingRow
+              label={t("options.screenshots.pageText.label")}
+              description={t("options.screenshots.pageText.description")}
+            >
+              {#snippet children(control)}
+                <Switch
+                  {...control}
+                  checked={current.keepPageTextWithScreenshots}
+                  onchange={(checked) => save({ keepPageTextWithScreenshots: checked })}
+                />
+              {/snippet}
+            </SettingRow>
+          </SettingsSection>
         {:else if selected === "Shortcuts"}
           <p class="lede">{t("options.shortcuts.intro")}</p>
           <SettingsSection heading={t("options.shortcuts.openAndMove.heading")} listsTerms>

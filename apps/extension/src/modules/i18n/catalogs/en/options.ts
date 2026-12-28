@@ -143,6 +143,16 @@ export const options = {
   "options.commands.copyUrl": "Copy URL",
   "options.commands.copyMarkdownLink": "Copy URL as a Markdown link",
 
+  "options.screenshots.heading": "Screenshots",
+  "options.screenshots.copy.label": "Copy each screenshot to the clipboard",
+  "options.screenshots.copy.description":
+    "Copies a screenshot to the clipboard the moment it’s taken, ready to paste.",
+  "options.screenshots.openEditor.label": "Open each screenshot to edit",
+  "options.screenshots.openEditor.description":
+    "Opens a screenshot on the Media page once it’s taken. When this is off, the notice on the page has a button to open it.",
+  "options.screenshots.pageText.label": "Keep the page’s text",
+  "options.screenshots.pageText.description":
+    "Keeps the text shown on the screen, the selected text and the links with each screenshot, to search for it by later. They stay on this device.",
   "options.data.heading": "Data",
   "options.data.export.label": "Export your data",
   "options.data.export.button": "Export",

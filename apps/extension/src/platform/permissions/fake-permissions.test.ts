@@ -88,3 +88,20 @@ describe("API permissions", () => {
     }).pipe(Effect.provide(FakePermissions.layer)),
   )
 })
+
+describe("access to file URLs", () => {
+  it.effect("is off at first, as in a fresh install, and follows the browser's switch", () =>
+    Effect.gen(function* () {
+      const permissions = yield* Permissions
+      const fake = yield* FakePermissions
+      const before = yield* permissions.allowsFileUrls
+      yield* fake.allowFileUrls(true)
+      const turnedOn = yield* permissions.allowsFileUrls
+      yield* fake.allowFileUrls(false)
+      assert.deepStrictEqual(
+        [before, turnedOn, yield* permissions.allowsFileUrls],
+        [false, true, false],
+      )
+    }).pipe(Effect.provide(FakePermissions.layer)),
+  )
+})

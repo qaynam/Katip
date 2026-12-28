@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { Tabs } from "#platform/browser"
+import { Tabs, Windows } from "#platform/browser"
 import type { ContractSuite } from "./scenario"
 
 export const tabMoveSuite: ContractSuite = {
@@ -220,6 +220,27 @@ export const tabMoveSuite: ContractSuite = {
       expected: {
         strips: { w1: ["a active", "c"], w2: ["b", "x active"] },
         tabEvents: ["detached b w1@1", "attached b w2@0"],
+      },
+    },
+    {
+      name: "creating a window with a tab moves the tab into it as the window's only tab",
+      run: (stage) =>
+        Effect.gen(function* () {
+          const {
+            windowId: first,
+            tabs: [, b],
+          } = yield* stage.openWindow(["a", "b", "c"])
+
+          const created = yield* Windows.use((windows) => windows.create({ tabId: b }))
+
+          const observed = yield* stage.observe({ windows: [first, created.id] })
+          // Not left open for the scenarios after: only the windows the stage opened close by themselves
+          yield* Windows.use((windows) => windows.remove(created.id))
+          return observed
+        }),
+      expected: {
+        strips: { w1: ["a active", "c"], w2: ["b active"] },
+        tabEvents: ["detached b w1@1"],
       },
     },
     {

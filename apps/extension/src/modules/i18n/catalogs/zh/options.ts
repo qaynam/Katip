@@ -135,6 +135,15 @@ export const options: CatalogSection<"options"> = {
   "options.commands.copyUrl": "复制网址",
   "options.commands.copyMarkdownLink": "以 Markdown 链接复制网址",
 
+  "options.screenshots.heading": "截图",
+  "options.screenshots.copy.label": "截图后复制到剪贴板",
+  "options.screenshots.copy.description": "截图时立即复制到剪贴板，可直接粘贴。",
+  "options.screenshots.openEditor.label": "截图后打开编辑页面",
+  "options.screenshots.openEditor.description":
+    "截图后在媒体页面中打开。关闭时，可通过页面上提示中的按钮打开。",
+  "options.screenshots.pageText.label": "同时保存网页的文字",
+  "options.screenshots.pageText.description":
+    "随每张截图保存屏幕上的文字、选中的文字和链接，以便日后按文字查找。它们只保存在此设备上。",
   "options.data.heading": "数据",
   "options.data.export.label": "导出数据",
   "options.data.export.button": "导出",

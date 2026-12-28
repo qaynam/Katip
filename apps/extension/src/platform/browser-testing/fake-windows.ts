@@ -2,6 +2,7 @@ import { Array, Effect, Option, Ref } from "effect"
 import { WindowId, Windows } from "#platform/browser"
 import { DEFAULT_WINDOW_BOUNDS, focusedWindowId, issueId, toBrowserWindow } from "./browsing-state"
 import {
+  activateTab,
   assignGroup,
   blurWindow,
   closeWindowIfEmpty,
@@ -11,6 +12,7 @@ import {
   focusWindow,
   NEW_TAB_URL,
   requireWindow,
+  transferTab,
   unsplitTabs,
   updateTab,
 } from "./browsing-steps"
@@ -111,14 +113,19 @@ export const makeFakeWindows = (world: FakeWorld): Windows["Service"] =>
             focusOrder: [...issued.focusOrder, windowId],
           })
           yield* tx.emit({ _tag: "WindowCreated", window: yield* snapshotOf(tx, windowId) })
-          yield* createTab(tx, {
-            windowId,
-            index: "end",
-            url: options.url ?? NEW_TAB_URL,
-            active: true,
-            pinned: false,
-            openerTabId: Option.none(),
-          })
+          if (options.tabId === undefined) {
+            yield* createTab(tx, {
+              windowId,
+              index: "end",
+              url: options.url ?? NEW_TAB_URL,
+              active: true,
+              pinned: false,
+              openerTabId: Option.none(),
+            })
+          } else {
+            yield* transferTab(tx, options.tabId, windowId, "end", false)
+            yield* activateTab(tx, options.tabId)
+          }
           if (options.focused ?? true) yield* focusWindow(tx, windowId)
           return yield* snapshotOf(tx, windowId)
         }),

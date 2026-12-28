@@ -4,7 +4,7 @@ import type { SpotlightMessageKey, Translator } from "#modules/i18n"
 import { swatchOf } from "#modules/theme"
 import type { SpotlightResult, SpotlightTarget } from "#protocol"
 import { type ActionGlyph, actionGlyphOf } from "./action-glyph"
-import { hostOf, readableUrl } from "./readable-url"
+import { hostOf, readableAddress, readableUrl } from "./readable-url"
 import { relativeTimeLabel } from "./relative-time"
 
 export type ResultIcon =
@@ -90,9 +90,16 @@ const kindLabels = {
   SiteSearch: "spotlight.kind.siteSearch",
   BangSuggestion: "spotlight.kind.siteSearch",
   TurnOnHistorySearch: "spotlight.kind.command",
+  AllowFileUrls: "spotlight.kind.command",
   OpenUrl: "spotlight.kind.openUrl",
   SearchWeb: "spotlight.kind.searchWeb",
 } as const satisfies Record<SpotlightResult["_tag"], SpotlightMessageKey>
+
+const openingDetails = {
+  NewTab: "spotlight.detail.openInNewTab",
+  CurrentTab: "spotlight.detail.openInThisTab",
+  SplitView: "spotlight.detail.openOnTheRight",
+} as const satisfies Record<SpotlightTarget, SpotlightMessageKey>
 
 // A page without a name of its own comes with its URL in place of one
 const titleOrUrl = (title: string, url: string) =>
@@ -235,16 +242,17 @@ export const displayOf = (
         kindLabel,
         icon: { _tag: "Glyph", glyph: "settings" },
       }),
+    AllowFileUrls: () =>
+      withoutShortcut({
+        title: t("spotlight.fileUrlsOff.title"),
+        ...detailOf([t("spotlight.fileUrlsOff.detail")]),
+        kindLabel,
+        icon: { _tag: "Glyph", glyph: "settings" },
+      }),
     OpenUrl: ({ url }) =>
       withoutShortcut({
-        title: url,
-        ...detailOf([
-          t(
-            target === "CurrentTab"
-              ? "spotlight.detail.openInThisTab"
-              : "spotlight.detail.openInNewTab",
-          ),
-        ]),
+        title: readableAddress(url),
+        ...detailOf([t(openingDetails[target])]),
         kindLabel,
         icon: favicon(url, url),
       }),
@@ -292,9 +300,12 @@ export const bangModeOf = (result: SpotlightResult): BangMode | null => {
 export const bangModeOnChoosing = (result: SpotlightResult): BangMode | null =>
   result._tag === "SiteSearch" ? null : bangModeOf(result)
 
-/** Whether choosing the result puts Spotlight in history mode, rather than running anything. */
-export const entersHistoryMode = (result: SpotlightResult): boolean =>
-  result._tag === "Action" && result.action._tag === "SearchHistory"
+export const listModeOnChoosing = (result: SpotlightResult): "History" | "Split" | null => {
+  if (result._tag !== "Action") return null
+  if (result.action._tag === "SearchHistory") return "History"
+  if (result.action._tag === "OpenInSplitView") return "Split"
+  return null
+}
 
 /** Whether choosing the result needs the side panel open, which it may not be yet. */
 export const opensSidePanel = (result: SpotlightResult): boolean => {
@@ -303,6 +314,7 @@ export const opensSidePanel = (result: SpotlightResult): boolean => {
   return (
     action._tag === "OpenArchive" ||
     action._tag === "OpenDownloads" ||
+    action._tag === "EditSpaceTheme" ||
     (action._tag === "ToggleSidebar" && !action.isOpen)
   )
 }

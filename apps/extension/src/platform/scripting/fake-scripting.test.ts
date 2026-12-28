@@ -38,3 +38,23 @@ describe("running a function in a tab", () => {
     }).pipe(Effect.provide(FakeScripting.layer)),
   )
 })
+
+describe("running a function in a tab for what it returns", () => {
+  const readTitle = () => document.title
+
+  it.effect("gives back what the function was told to answer, recording the run", () =>
+    Effect.gen(function* () {
+      const fake = yield* FakeScripting
+      const scripting = yield* Scripting
+      const before = yield* scripting.evaluateFunction(TabId.make(1), readTitle, [])
+      yield* fake.answer("readTitle", "Release notes")
+
+      const answered = yield* scripting.evaluateFunction(TabId.make(1), readTitle, [])
+
+      assert.deepStrictEqual(
+        [before, answered, (yield* fake.functionExecutions).map(({ name }) => name)],
+        [undefined, "Release notes", ["readTitle", "readTitle"]],
+      )
+    }).pipe(Effect.provide(FakeScripting.layer)),
+  )
+})

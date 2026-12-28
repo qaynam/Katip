@@ -8,6 +8,7 @@ import { switcher } from "./ja/switcher"
 import { background } from "./ja/background"
 import { manifest } from "./ja/manifest"
 import { onboarding } from "./ja/onboarding"
+import { media } from "./ja/media"
 
 export const ja: Catalog = {
   ...common,
@@ -19,4 +20,5 @@ export const ja: Catalog = {
   ...background,
   ...manifest,
   ...onboarding,
+  ...media,
 }

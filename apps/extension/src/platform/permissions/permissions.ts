@@ -37,6 +37,7 @@ export class Permissions extends Context.Service<
      * not exist at all.
      */
     containsPermission(permission: string): Effect.Effect<boolean, BrowserApiError>
+    readonly allowsFileUrls: Effect.Effect<boolean, BrowserApiError>
     /**
      * Host access grants and revocations after subscribing.
      *
@@ -63,6 +64,11 @@ export class Permissions extends Context.Service<
             }),
           catch: (cause) => new BrowserApiError({ api: "permissions.contains", cause }),
         }),
+      allowsFileUrls: Effect.tryPromise({
+        try: () => chrome.extension.isAllowedFileSchemeAccess(),
+        catch: (cause) =>
+          new BrowserApiError({ api: "extension.isAllowedFileSchemeAccess", cause }),
+      }),
       originChanges: Stream.merge(
         changesFrom(chrome.permissions.onAdded, "granted"),
         changesFrom(chrome.permissions.onRemoved, "revoked"),

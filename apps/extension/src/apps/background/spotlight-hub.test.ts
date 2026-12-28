@@ -15,6 +15,8 @@ import {
 } from "effect"
 import { TestClock } from "effect/testing"
 import type { Action } from "#modules/actions"
+import { ArchiveRepository } from "#modules/archive"
+import { type MediaId, MediaLibrary, uneditedMedia } from "#modules/media"
 import { makeTranslator } from "#modules/i18n"
 import { SettingsRepository } from "#modules/settings"
 import {
@@ -29,6 +31,7 @@ import {
 } from "#modules/site-commands"
 import { SpaceName } from "#modules/space"
 import { themeOf } from "#modules/theme"
+import { activeSpaceOf, trackedTab } from "#modules/workspace"
 import {
   BookmarkId,
   type PortSender,
@@ -45,10 +48,14 @@ import { FakeHttp, httpResponse } from "#platform/http"
 import { KeyboardShortcuts } from "#platform/keyboard-shortcuts"
 import { FakePermissions } from "#platform/permissions"
 import { FakeScripting } from "#platform/scripting"
+import { FakeMediaStore } from "#platform/media-store"
+import { FakeTabCapture, SCREENSHOT_SIZE } from "#platform/tab-capture"
+import { FakeTabPages, TabPages } from "#platform/tab-pages"
 import {
   ClientMessage,
   RequestId,
   ServerMessage,
+  PAGE_NOTICE_PORT_NAME,
   type SidebarCommand,
   SIDEBAR_PORT_NAME,
   SPOTLIGHT_PORT_NAME,
@@ -62,6 +69,8 @@ import { ExtensionInfo } from "./extension-info"
 import { initialize } from "./initialize"
 import { KatipState } from "./katip-state"
 import { applicationLayer } from "./program"
+import type { ScreenshotNotice } from "./screenshot-toast"
+import { announceScreenshot } from "./screenshots"
 import { runSidebarCommand } from "./sidebar-commands"
 import { SidebarHub } from "./sidebar-hub"
 import { runSpotlightChoice } from "./spotlight-choice"
@@ -69,7 +78,7 @@ import { SpotlightHub } from "./spotlight-hub"
 import { openSpotlight } from "./spotlight-window"
 import bundledBangsUrl from "../../modules/bangs/data/bangs.json?url"
 import { byIndex } from "./temporary-order"
-import { backgroundTestLayer } from "./testing/background-harness"
+import { backgroundTestLayer, eventually } from "./testing/background-harness"
 
 const testLayerWith = (shortcuts: Layer.Layer<KeyboardShortcuts>) =>
   SpotlightHub.layer.pipe(
@@ -98,7 +107,7 @@ const decodeServerMessage = Schema.decodeUnknownEffect(SpotlightServerMessage)
 const connectSpotlight = Effect.fnUntraced(function* (callerWindowId: WindowId) {
   const hub = yield* SpotlightHub
   const { client, server } = makePortPair(SPOTLIGHT_PORT_NAME, spotlightPageSender)
-  yield* Effect.forkScoped(hub.serve(server, runSpotlightChoice))
+  yield* Effect.forkScoped(hub.serve(server, runSpotlightChoice, announceScreenshot))
   const inbox = yield* Queue.unbounded<SpotlightServerMessage>()
   yield* client.messages.pipe(
     Stream.mapEffect((raw) => decodeServerMessage(raw)),
@@ -154,7 +163,14 @@ const connectSpotlight = Effect.fnUntraced(function* (callerWindowId: WindowId) 
     }
   })
 
-  return { search, choose, pictured }
+  // Then closes, as Spotlight does once it has told
+  const tellCopied = (tabId: TabId, mediaId: MediaId, copied: boolean | null) =>
+    Effect.andThen(
+      ask((requestId) => ({ _tag: "ScreenshotCopied", requestId, tabId, mediaId, copied })),
+      client.disconnect,
+    )
+
+  return { search, choose, pictured, tellCopied }
 })
 
 const ofTag =
@@ -568,8 +584,10 @@ describe("Spotlight search", () => {
             })
           const choiceMayFinish = yield* Latch.make()
           yield* Effect.forkScoped(
-            (yield* SpotlightHub).serve(server, () =>
-              Effect.as(choiceMayFinish.await, { _tag: "Succeeded" } as const),
+            (yield* SpotlightHub).serve(
+              server,
+              () => Effect.as(choiceMayFinish.await, { _tag: "Succeeded" } as const),
+              () => Effect.void,
             ),
           )
           const answers = yield* Queue.unbounded<SpotlightServerMessage>()
@@ -654,7 +672,9 @@ describe("what Spotlight draws behind its results", () => {
         yield* initialize
         yield* openSpotlight(windowId)
         const { client, server } = makePortPair(SPOTLIGHT_PORT_NAME, spotlightPageSender)
-        yield* Effect.forkScoped((yield* SpotlightHub).serve(server, runSpotlightChoice))
+        yield* Effect.forkScoped(
+          (yield* SpotlightHub).serve(server, runSpotlightChoice, announceScreenshot),
+        )
         const received = yield* Queue.unbounded<SpotlightServerMessage>()
         yield* client.messages.pipe(
           Stream.mapEffect((raw) => decodeServerMessage(raw)),
@@ -945,6 +965,16 @@ describe("choosing a Spotlight result", () => {
   )
 })
 
+const namedCommand = (
+  kind: "RenameTab" | "CreateSpace" | "RenameSpace",
+  name: string,
+): SpotlightResult => ({
+  _tag: "Action",
+  action: { _tag: kind, name },
+  title: kind,
+  shortcut: null,
+})
+
 const firstOf = <A>(found: ReadonlyArray<A>) =>
   Option.match(Array.head(found), {
     onNone: () => Effect.die("no result"),
@@ -973,15 +1003,34 @@ describe("Spotlight commands", () => {
           ).toStrictEqual([
             "Copy URL",
             "Copy URL as Markdown Link",
+            "Take Screenshot",
+            "Take Full-Page Screenshot",
             "Pin Tab",
+            "Add to Favorites",
+            "Rename Tab",
             "Duplicate Tab",
-            "Split with New Tab",
+            "Reload Tab",
+            "Hard Reload Tab",
+            "Open in Split View",
+            "Zoom In",
+            "Zoom Out",
+            "Reset Zoom",
+            "Move Tab to New Window",
+            "View Page Source",
             "Close Tab",
+            "Archive Tab",
+            "Close Other Tabs",
+            "Close Tabs Below",
             "Mute Tab",
             "Close All Temporary Tabs",
+            "Unload Other Tabs",
+            "Create Space",
+            "Rename Space",
+            "Edit Space Theme",
             "Toggle Sidebar",
             "Open Archive",
             "Open Downloads",
+            "Open Media",
             "Search History",
             "Open Settings",
             ...DEFAULT_SITE_COMMANDS.map((command) => english.t(command.title)),
@@ -1078,7 +1127,9 @@ describe("Spotlight commands", () => {
 
         expect(
           actions(results)
-            .slice(0, 4)
+            .filter(({ action }) =>
+              ["CopyUrl", "CopyMarkdownLink", "TogglePin", "DuplicateTab"].includes(action._tag),
+            )
             .map(({ action, shortcut }) => [action._tag, shortcut]),
         ).toStrictEqual([
           ["CopyUrl", "⌃⇧C"],
@@ -1262,41 +1313,23 @@ describe("choosing a Spotlight command", () => {
     ),
   )
 
-  it.effect(
-    "choosing Split with New Tab splits the active tab with a new tab on its right, shown",
-    () =>
-      inBackground(
-        Effect.gen(function* () {
-          const { windowId, tabIds } = yield* seedPage
-          const spotlight = yield* connectSpotlight(windowId)
-          const split = yield* firstOf(
-            actionsOfKind("SplitWithNewTab")((yield* spotlight.search("", "Actions")).results),
-          )
-
-          yield* spotlight.choose(split)
-
-          const inWindow = Array.sort(yield* (yield* Tabs).query({ windowId }), byIndex)
-          const splitViewId = inWindow[0]?.splitViewId ?? Option.none()
-          expect(Option.isSome(splitViewId)).toBe(true)
-          expect(
-            inWindow.map((tab) => [tab.id === tabIds[0], tab.active, tab.splitViewId]),
-          ).toStrictEqual([
-            [true, false, splitViewId],
-            [false, true, splitViewId],
-          ])
-        }),
-      ),
-  )
+  const seedSplit = Effect.gen(function* () {
+    const fake = yield* FakeBrowser
+    const seeded = yield* fake.seedWindow({
+      tabs: [
+        { url: "https://a.example/", title: "A", split: "pair", active: true },
+        { url: "https://b.example/", title: "B", split: "pair" },
+      ],
+    })
+    yield* initialize
+    return seeded
+  })
 
   it.effect("for a tab in a split view, choosing Separate Split Tabs separates it", () =>
     inBackground(
       Effect.gen(function* () {
-        const { windowId, tabIds } = yield* seedPage
+        const { windowId, tabIds } = yield* seedSplit
         const spotlight = yield* connectSpotlight(windowId)
-        const split = yield* firstOf(
-          actionsOfKind("SplitWithNewTab")((yield* spotlight.search("", "Actions")).results),
-        )
-        yield* spotlight.choose(split)
         const separate = yield* firstOf(
           actionsOfKind("Unsplit")((yield* spotlight.search("", "Actions")).results),
         )
@@ -1306,6 +1339,59 @@ describe("choosing a Spotlight command", () => {
         expect((yield* (yield* Tabs).get(tabIds[0])).splitViewId).toStrictEqual(Option.none())
       }),
     ),
+  )
+
+  it.effect(
+    "for a tab in a split view, choosing Reverse Split Tabs swaps its sides, the tab staying in front",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { windowId } = yield* seedSplit
+          const spotlight = yield* connectSpotlight(windowId)
+          const reverse = yield* firstOf(
+            actionsOfKind("ReverseSplit")((yield* spotlight.search("", "Actions")).results),
+          )
+
+          const outcome = yield* spotlight.choose(reverse)
+
+          const inWindow = Array.sort(yield* (yield* Tabs).query({ windowId }), byIndex)
+          expect([
+            outcome,
+            inWindow.map((tab) => [tab.title, tab.active, Option.isSome(tab.splitViewId)]),
+          ]).toStrictEqual([
+            { _tag: "Succeeded" },
+            [
+              [Option.some("B"), false, true],
+              [Option.some("A"), true, true],
+            ],
+          ])
+        }),
+      ),
+  )
+
+  it.effect(
+    "the commands on a split view are found first by their other names, in the language shown and in English",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { windowId } = yield* seedSplit
+          yield* (yield* SettingsRepository).update({ locale: "ja" })
+          const spotlight = yield* connectSpotlight(windowId)
+
+          const found = yield* Effect.forEach(
+            ["分割解消", "unsplit", "左右反転", "swap"],
+            (query) =>
+              Effect.map(spotlight.search(query), ({ results }) => actions(results).at(0)?.title),
+          )
+
+          expect(found).toStrictEqual([
+            "分割を解除",
+            "分割を解除",
+            "分割の左右を入れ替え",
+            "分割の左右を入れ替え",
+          ])
+        }),
+      ),
   )
 
   it.effect("choosing Open Archive has the side panel of that window show the Archive", () =>
@@ -1481,6 +1567,869 @@ describe("choosing a Spotlight command", () => {
         expect([move.title, moved.map(({ spaceName }) => spaceName)]).toStrictEqual([
           "Move Tab to Work",
           ["Work"],
+        ])
+      }),
+    ),
+  )
+})
+
+describe("Spotlight commands for the tab, its page and its Space", () => {
+  const tabUrls = (windowId: WindowId) =>
+    Effect.map(
+      Tabs.use((tabs) => tabs.query({ windowId })),
+      (tabs) => tabs.map((tab) => Option.getOrNull(tab.url)),
+    )
+
+  const offered = Effect.fnUntraced(function* (
+    spotlight: Effect.Success<ReturnType<typeof connectSpotlight>>,
+    kind: Action["_tag"],
+  ) {
+    return yield* firstOf(actionsOfKind(kind)((yield* spotlight.search("", "Actions")).results))
+  })
+
+  const seedPages = (urls: Array.NonEmptyReadonlyArray<string>, activeIndex = 0) =>
+    Effect.gen(function* () {
+      const fake = yield* FakeBrowser
+      const seeded = yield* fake.seedWindow({
+        tabs: Array.map(urls, (url, index) => ({
+          url,
+          title: `Page ${index}`,
+          active: index === activeIndex,
+        })),
+      })
+      yield* initialize
+      return seeded
+    })
+
+  it.effect(
+    "Add to Favorites makes the tab one of the Space's Favorites, then offers taking it out",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { windowId, tabIds } = yield* seedPages(["https://a.example/"])
+          const spotlight = yield* connectSpotlight(windowId)
+
+          const added = yield* spotlight.choose(yield* offered(spotlight, "ToggleFavorite"))
+          const pinnedInChrome = (yield* (yield* Tabs).get(tabIds[0])).pinned
+          const removing = yield* offered(spotlight, "ToggleFavorite")
+
+          expect([added, pinnedInChrome, removing.title]).toStrictEqual([
+            { _tag: "Succeeded" },
+            true,
+            "Remove from Favorites",
+          ])
+        }),
+      ),
+  )
+
+  it.effect("Rename Tab gives the tab the name typed for it, and an empty name takes it back", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId, tabIds } = yield* seedPages(["https://a.example/"])
+        const spotlight = yield* connectSpotlight(windowId)
+        const titleOverride = Effect.map(
+          KatipState.use((state) => state.workspace.get),
+          (workspace) =>
+            Option.getOrNull(
+              Option.map(trackedTab(workspace, tabIds[0]), (tab) => tab.titleOverride),
+            ),
+        )
+        const offeredName = (yield* offered(spotlight, "RenameTab")).action
+
+        yield* spotlight.choose(namedCommand("RenameTab", "Reading list"))
+        const renamed = yield* titleOverride
+        yield* spotlight.choose(namedCommand("RenameTab", ""))
+
+        expect([offeredName, renamed, yield* titleOverride]).toStrictEqual([
+          { _tag: "RenameTab", name: "Page 0" },
+          "Reading list",
+          null,
+        ])
+      }),
+    ),
+  )
+
+  it.effect("Reload Tab and Hard Reload Tab reload the tab, the latter skipping the cache", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId, tabIds } = yield* seedPages(["https://a.example/"])
+        const spotlight = yield* connectSpotlight(windowId)
+
+        yield* spotlight.choose(yield* offered(spotlight, "ReloadTab"))
+        yield* spotlight.choose(yield* offered(spotlight, "HardReloadTab"))
+
+        expect(yield* (yield* FakeTabPages).reloads).toStrictEqual([
+          { tabId: tabIds[0], bypassCache: false },
+          { tabId: tabIds[0], bypassCache: true },
+        ])
+      }),
+    ),
+  )
+
+  it.effect(
+    "for a pinned tab moved on from its page, Go Back to Pinned URL opens that page again",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { windowId, tabIds } = yield* seedPages(["https://a.example/"])
+          yield* runSidebarCommand({ _tag: "PinTab", tabId: tabIds[0] })
+          yield* (yield* Tabs).update(tabIds[0], { url: "https://a.example/elsewhere" })
+          const spotlight = yield* connectSpotlight(windowId)
+
+          const outcome = yield* spotlight.choose(yield* offered(spotlight, "GoBackToPinnedUrl"))
+
+          expect([outcome, yield* tabUrls(windowId)]).toStrictEqual([
+            { _tag: "Succeeded" },
+            ["https://a.example/"],
+          ])
+        }),
+      ),
+  )
+
+  it.effect(
+    "Zoom In and Zoom Out go a step of the browser's zoom at a time, and Reset Zoom goes back",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { windowId, tabIds } = yield* seedPages(["https://a.example/"])
+          const spotlight = yield* connectSpotlight(windowId)
+          const zoom = TabPages.use((pages) => pages.zoomOf(tabIds[0]))
+          const zooms: Array<number> = []
+
+          for (const kind of ["ZoomIn", "ZoomIn", "ZoomOut", "ResetZoom"] as const) {
+            yield* spotlight.choose(yield* offered(spotlight, kind))
+            zooms.push(yield* zoom)
+          }
+
+          expect(zooms).toStrictEqual([1.1, 1.25, 1.1, 1])
+        }),
+      ),
+  )
+
+  it.effect("Move Tab to New Window moves the tab alone into a new window, in front", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId, tabIds } = yield* seedPages(["https://a.example/", "https://b.example/"])
+        const spotlight = yield* connectSpotlight(windowId)
+
+        yield* spotlight.choose(yield* offered(spotlight, "MoveTabToNewWindow"))
+
+        const moved = yield* (yield* Tabs).get(tabIds[0])
+        const focused = yield* (yield* Windows).getLastFocused
+        expect([
+          moved.windowId !== windowId,
+          focused.id === moved.windowId,
+          yield* tabUrls(windowId),
+        ]).toStrictEqual([true, true, ["https://b.example/"]])
+      }),
+    ),
+  )
+
+  it.effect("View Page Source opens the page's source in a new tab", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId } = yield* seedPages(["https://a.example/docs"])
+        const spotlight = yield* connectSpotlight(windowId)
+
+        yield* spotlight.choose(yield* offered(spotlight, "ViewSource"))
+
+        expect(yield* tabUrls(windowId)).toStrictEqual([
+          "https://a.example/docs",
+          "view-source:https://a.example/docs",
+        ])
+      }),
+    ),
+  )
+
+  it.effect("Archive Tab keeps the tab in the archive and closes it", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId } = yield* seedPages(["https://a.example/", "https://b.example/"])
+        const spotlight = yield* connectSpotlight(windowId)
+
+        yield* spotlight.choose(yield* offered(spotlight, "ArchiveTab"))
+
+        const archived = (yield* (yield* ArchiveRepository).list).map((entry) => entry.url)
+        expect([archived, yield* tabUrls(windowId)]).toStrictEqual([
+          ["https://a.example/"],
+          ["https://b.example/"],
+        ])
+      }),
+    ),
+  )
+
+  const urls = [
+    "https://a.example/",
+    "https://b.example/",
+    "https://c.example/",
+    "https://d.example/",
+  ] as const
+
+  it.effect("Close Other Tabs closes every other temporary tab", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId } = yield* seedPages(urls, 1)
+        const spotlight = yield* connectSpotlight(windowId)
+
+        yield* spotlight.choose(yield* offered(spotlight, "CloseOtherTabs"))
+
+        expect(yield* tabUrls(windowId)).toStrictEqual(["https://b.example/"])
+      }),
+    ),
+  )
+
+  it.effect(
+    "Close Tabs Below closes the tabs the side panel lists under it, newest on top or not",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const remainingWith = Effect.fnUntraced(function* (newTabsOnTop: boolean) {
+            yield* (yield* SettingsRepository).update({ newTabsOnTop })
+            const { windowId } = yield* seedPages(urls, 1)
+            const spotlight = yield* connectSpotlight(windowId)
+            yield* spotlight.choose(yield* offered(spotlight, "CloseTabsBelow"))
+            return yield* tabUrls(windowId)
+          })
+
+          expect([yield* remainingWith(false), yield* remainingWith(true)]).toStrictEqual([
+            ["https://a.example/", "https://b.example/"],
+            ["https://b.example/", "https://c.example/", "https://d.example/"],
+          ])
+        }),
+      ),
+  )
+
+  it.effect("Unload Other Tabs lets go of the window's other tabs, keeping the one shown", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId } = yield* seedPages(
+          ["https://a.example/", "https://b.example/", "https://c.example/"],
+          1,
+        )
+        const spotlight = yield* connectSpotlight(windowId)
+
+        yield* spotlight.choose(yield* offered(spotlight, "UnloadOtherTabs"))
+
+        const states = (yield* (yield* Tabs).query({ windowId })).map(
+          (tab) => `${Option.getOrNull(tab.url)} ${tab.discarded ? "unloaded" : "loaded"}`,
+        )
+        expect(states).toStrictEqual([
+          "https://a.example/ unloaded",
+          "https://b.example/ loaded",
+          "https://c.example/ unloaded",
+        ])
+      }),
+    ),
+  )
+
+  const spaceNames = Effect.map(
+    KatipState.use((state) => state.spaces.get),
+    (all) => all.map((space) => space.name),
+  )
+
+  it.effect("Create Space makes a Space with the name typed and shows it in the window", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId } = yield* seedPages(["https://a.example/"])
+        const spotlight = yield* connectSpotlight(windowId)
+
+        yield* spotlight.choose(namedCommand("CreateSpace", "Work"))
+
+        const state = yield* KatipState
+        const shown = activeSpaceOf(yield* state.workspace.get, windowId)
+        const all = yield* state.spaces.get
+        const shownName = Option.map(shown, (id) => all.find((space) => space.id === id)?.name)
+        expect([yield* spaceNames, Option.getOrNull(shownName)]).toStrictEqual([
+          ["Home", "Work"],
+          "Work",
+        ])
+      }),
+    ),
+  )
+
+  it.effect("Rename Space renames the Space shown, and an empty name leaves it as it was", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId } = yield* seedPages(["https://a.example/"])
+        const spotlight = yield* connectSpotlight(windowId)
+        const offeredName = (yield* offered(spotlight, "RenameSpace")).action
+
+        yield* spotlight.choose(namedCommand("RenameSpace", "Office"))
+        const renamed = yield* spaceNames
+        const outcome = yield* spotlight.choose(namedCommand("RenameSpace", " "))
+
+        expect([offeredName, renamed, outcome, yield* spaceNames]).toStrictEqual([
+          { _tag: "RenameSpace", name: "Home" },
+          ["Office"],
+          { _tag: "Succeeded" },
+          ["Office"],
+        ])
+      }),
+    ),
+  )
+
+  it.effect("Edit Space Theme has the side panel of that window open the theme editor", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId } = yield* seedPages(["https://a.example/"])
+        const nextRequest = yield* watchSidebarRequests(windowId)
+        const spotlight = yield* connectSpotlight(windowId)
+
+        const outcome = yield* spotlight.choose(yield* offered(spotlight, "EditSpaceTheme"))
+
+        expect([outcome, yield* nextRequest]).toStrictEqual([
+          { _tag: "Succeeded" },
+          "Show SpaceTheme",
+        ])
+      }),
+    ),
+  )
+})
+
+describe("Spotlight screenshots", () => {
+  const seedPage = Effect.gen(function* () {
+    const fake = yield* FakeBrowser
+    const seeded = yield* fake.seedWindow({
+      tabs: [{ url: "https://docs.example/guide", title: "Guide: draft", active: true }],
+    })
+    yield* initialize
+    return seeded
+  })
+
+  const screenshotCommand = (kind: "TakeScreenshot" | "TakeFullPageScreenshot") =>
+    Effect.gen(function* () {
+      const { windowId, tabIds } = yield* seedPage
+      const spotlight = yield* connectSpotlight(windowId)
+      const command = yield* firstOf(
+        actionsOfKind(kind)((yield* spotlight.search("", "Actions")).results),
+      )
+      return { windowId, tabId: tabIds[0], spotlight, command }
+    })
+
+  const ranInPage = Effect.map(
+    FakeScripting.use((fake) => fake.functionExecutions),
+    (executions) => executions.map(({ name, args }) => ({ name, args })),
+  )
+
+  const toldOnPage = Effect.flatMap(
+    eventually(
+      Effect.map(ranInPage, (ran) =>
+        Array.findFirst(ran, ({ name }) => name === "showScreenshotToast"),
+      ),
+    ),
+    ({ args }) => Effect.succeed(args[0] as ScreenshotNotice),
+  )
+  const mediaTabsIn = (windowId: WindowId) =>
+    Effect.map(
+      Tabs.use((tabs) => tabs.query({ windowId })),
+      (all) =>
+        all
+          .map((tab) => `${Option.getOrNull(tab.url)}${tab.active ? " active" : ""}`)
+          .filter((url) => url.includes("/media/")),
+    )
+
+  /** Chooses the command, and tells what Spotlight would of copying the screenshot it gets. */
+  const takeAndTell = Effect.fnUntraced(function* (
+    taken: Effect.Success<ReturnType<typeof screenshotCommand>>,
+    copied: (picture: string | null) => boolean | null,
+  ) {
+    const outcome = yield* taken.spotlight.choose(taken.command)
+    if (outcome._tag !== "ScreenshotKept") return yield* Effect.die(outcome)
+    yield* taken.spotlight.tellCopied(outcome.tabId, outcome.mediaId, copied(outcome.picture))
+    return outcome
+  })
+
+  it.live(
+    "Take Screenshot keeps a picture of the screen in the media and gives it to Spotlight to copy, then tells of it on the page, with a button to edit it",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const taken = yield* screenshotCommand("TakeScreenshot")
+
+          const outcome = yield* takeAndTell(taken, () => true)
+
+          const notice = yield* toldOnPage
+          const kept = yield* (yield* MediaLibrary).list
+          expect([
+            { ...outcome, picture: outcome.picture?.slice(0, "data:image/png".length) },
+            kept.map(({ kind, title, pageUrl, width, height, edit }) => ({
+              kind,
+              title,
+              pageUrl,
+              width,
+              height,
+              edit,
+            })),
+            { ...notice, picture: notice.picture.slice(0, "data:image/png".length) },
+            yield* mediaTabsIn(taken.windowId),
+          ]).toStrictEqual([
+            {
+              _tag: "ScreenshotKept",
+              tabId: taken.tabId,
+              mediaId: kept[0]?.id,
+              picture: "data:image/png",
+            },
+            [
+              {
+                kind: "Screenshot",
+                title: "Guide: draft",
+                pageUrl: "https://docs.example/guide",
+                ...SCREENSHOT_SIZE,
+                edit: uneditedMedia,
+              },
+            ],
+            {
+              lang: "en",
+              dir: "ltr",
+              picture: "data:image/png",
+              title: "Took a screenshot",
+              status: "Copied to the clipboard",
+              isAlert: false,
+              edit: {
+                label: "Edit",
+                portName: PAGE_NOTICE_PORT_NAME,
+                message: { _tag: "EditMedia", mediaId: kept[0]?.id },
+              },
+            },
+            [],
+          ])
+        }),
+      ),
+  )
+
+  it.live("Take Screenshot says on the page when Spotlight couldn't copy the screenshot", () =>
+    inBackground(
+      Effect.gen(function* () {
+        yield* takeAndTell(yield* screenshotCommand("TakeScreenshot"), () => false)
+
+        const { status, isAlert } = yield* toldOnPage
+        expect([status, isAlert]).toStrictEqual(["Couldn’t copy it to the clipboard", true])
+      }),
+    ),
+  )
+
+  it.live(
+    "Take Screenshot gives Spotlight nothing to copy when copying is turned off, saying where it's kept",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const taken = yield* screenshotCommand("TakeScreenshot")
+          yield* (yield* SettingsRepository).update({ copyScreenshots: false })
+
+          const outcome = yield* takeAndTell(taken, (picture) => (picture === null ? null : true))
+
+          const { status, isAlert } = yield* toldOnPage
+          expect([outcome.picture, status, isAlert]).toStrictEqual([null, "Kept in Media", false])
+        }),
+      ),
+  )
+
+  it.live("Take Screenshot opens the screenshot to edit in a new tab when that's turned on", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const taken = yield* screenshotCommand("TakeScreenshot")
+        yield* (yield* SettingsRepository).update({ openScreenshotsToEdit: true })
+
+        yield* takeAndTell(taken, () => true)
+
+        const [kept] = yield* (yield* MediaLibrary).list
+        expect(
+          yield* eventually(
+            Effect.map(
+              mediaTabsIn(taken.windowId),
+              Option.liftPredicate((all) => all.length > 0),
+            ),
+          ),
+        ).toStrictEqual([`chrome-extension://katip-test/media/index.html#${kept?.id} active`])
+      }),
+    ),
+  )
+
+  it.effect("Open Media opens the media page, or brings forward the one open in the window", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId, spotlight } = yield* screenshotCommand("TakeScreenshot")
+        const openMedia = yield* firstOf(
+          actionsOfKind("OpenMedia")((yield* spotlight.search("", "Actions")).results),
+        )
+        const tabs = yield* Tabs
+        const mediaTabs = Effect.map(tabs.query({ windowId }), (all) =>
+          all
+            .map((tab) => `${Option.getOrNull(tab.url)}${tab.active ? " active" : ""}`)
+            .filter((url) => url.includes("/media/")),
+        )
+
+        yield* spotlight.choose(openMedia)
+        const opened = yield* mediaTabs
+        const [page] = yield* tabs.query({ windowId })
+        if (page !== undefined) yield* tabs.update(page.id, { active: true })
+        yield* spotlight.choose(openMedia)
+
+        expect([opened, yield* mediaTabs]).toStrictEqual([
+          ["chrome-extension://katip-test/media/index.html active"],
+          ["chrome-extension://katip-test/media/index.html active"],
+        ])
+      }),
+    ),
+  )
+
+  it.effect(
+    "Take Screenshot keeps what's told of the page, the browser and the computer, and what the page tells of itself",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { spotlight, command } = yield* screenshotCommand("TakeScreenshot")
+          yield* (yield* FakeScripting).answer("readPageFacts", {
+            description: "How to set Katip up",
+            language: "ja",
+            colorScheme: "Dark",
+            viewport: { width: 1280, height: 720 },
+            pixelRatio: 2,
+            scroll: { top: 400, height: 3000 },
+            canonicalUrl: "https://docs.example/guide/setup",
+            siteName: "Katip Docs",
+            author: "Mina Sato",
+            publishedAt: "2026-12-01",
+            text: {
+              selected: "Spaces",
+              visible: "Setting Katip up\nSpaces keep each project's tabs apart",
+              top: "Spaces keep each project's tabs apart",
+              links: [{ text: "Download", href: "https://docs.example/download" }],
+            },
+          })
+
+          yield* spotlight.choose(command)
+
+          const [kept] = yield* (yield* MediaLibrary).list
+          expect(kept?.context).toStrictEqual({
+            favIconUrl: null,
+            description: "How to set Katip up",
+            language: "ja",
+            colorScheme: "Dark",
+            viewport: { width: 1280, height: 720 },
+            pixelRatio: 2,
+            zoom: 1,
+            scroll: { top: 400, height: 3000 },
+            window: { width: 1280, height: 800, state: "normal" },
+            browser: null,
+            system: "mac arm64",
+            locale: expect.any(String),
+            timeZone: expect.any(String),
+            spaceName: "Home",
+            canonicalUrl: "https://docs.example/guide/setup",
+            siteName: "Katip Docs",
+            author: "Mina Sato",
+            publishedAt: "2026-12-01",
+            selectedText: "Spaces",
+            visibleText: "Setting Katip up\nSpaces keep each project's tabs apart",
+            topText: "Spaces keep each project's tabs apart",
+            links: [{ text: "Download", href: "https://docs.example/download" }],
+            fileSize: 24,
+          })
+        }),
+      ),
+  )
+
+  it.effect("Take Screenshot doesn't ask the page for its text when that's turned off", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { spotlight, command } = yield* screenshotCommand("TakeScreenshot")
+        yield* (yield* SettingsRepository).update({ keepPageTextWithScreenshots: false })
+
+        yield* spotlight.choose(command)
+
+        expect((yield* ranInPage)[0]).toStrictEqual({ name: "readPageFacts", args: [false] })
+      }),
+    ),
+  )
+
+  it.effect(
+    "Take Screenshot keeps the screenshot without what the page tells, where Katip can't ask it",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { spotlight, command } = yield* screenshotCommand("TakeScreenshot")
+
+          yield* spotlight.choose(command)
+
+          const [kept] = yield* (yield* MediaLibrary).list
+          expect([
+            kept?.context?.description,
+            kept?.context?.viewport,
+            kept?.context?.zoom,
+          ]).toStrictEqual([null, null, 1])
+        }),
+      ),
+  )
+
+  it.effect("Take Screenshot says it couldn't when the media can't keep the picture", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { spotlight, command } = yield* screenshotCommand("TakeScreenshot")
+        yield* (yield* FakeMediaStore).breakDown
+
+        const outcome = yield* spotlight.choose(command)
+
+        expect(outcome).toStrictEqual({ _tag: "Failed", reason: "Couldn’t take a screenshot" })
+      }),
+    ),
+  )
+
+  it.effect("Take Screenshot says how to let Katip picture a page it may not", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId, spotlight, command } = yield* screenshotCommand("TakeScreenshot")
+        yield* (yield* FakeTabCapture).refuse(windowId)
+
+        const outcome = yield* spotlight.choose(command)
+
+        expect([outcome, yield* ranInPage]).toStrictEqual([
+          {
+            _tag: "Failed",
+            reason:
+              "To take a screenshot of this page, open the Command Palette with its keyboard shortcut, or choose Picture Every Page in the tab switcher",
+          },
+          [],
+        ])
+      }),
+    ),
+  )
+
+  it.effect(
+    "Take Full-Page Screenshot lets Spotlight close at once, then saves the whole page and says so",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { windowId, tabId, spotlight, command } =
+            yield* screenshotCommand("TakeFullPageScreenshot")
+
+          const outcome = yield* spotlight.choose(command)
+          const executions = yield* eventually(
+            Effect.map(ranInPage, (ran) => Option.liftPredicate(ran, (all) => all.length >= 3)),
+          )
+
+          expect([
+            outcome,
+            yield* (yield* FakeTabCapture).screenshots,
+            executions.map(({ name }) => name),
+            executions[1]?.args[0],
+            (executions[2]?.args[0] as { title: string } | undefined)?.title,
+          ]).toStrictEqual([
+            { _tag: "Succeeded" },
+            [{ _tag: "FullPage", tabId, windowId }],
+            ["reachPage", "downloadFromPage", "showPageToast"],
+            `data:image/png;base64,tab-${tabId}-full-page`,
+            "Saved a full-page screenshot",
+          ])
+        }),
+      ),
+  )
+
+  it.effect(
+    "Take Full-Page Screenshot says how to let Katip into a page it may not, taking nothing",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { tabId, spotlight, command } = yield* screenshotCommand("TakeFullPageScreenshot")
+          yield* (yield* FakeScripting).failNextInjectionInto(tabId)
+
+          const outcome = yield* spotlight.choose(command)
+
+          expect([outcome._tag, yield* (yield* FakeTabCapture).screenshots]).toStrictEqual([
+            "Failed",
+            [],
+          ])
+        }),
+      ),
+  )
+})
+
+describe("Spotlight split mode", () => {
+  const seedTabs = Effect.gen(function* () {
+    const fake = yield* FakeBrowser
+    const seeded = yield* fake.seedWindow({
+      tabs: [
+        { url: "https://calendar.example/", title: "Calendar tab", pinned: true },
+        { url: "https://alpha.example/", title: "Alpha tab", active: true },
+        { url: "https://beta.example/", title: "Beta tab" },
+        { url: "https://gamma.example/", title: "Gamma tab" },
+      ],
+      focused: true,
+    })
+    yield* fake.seedWindow({ tabs: [{ url: "https://delta.example/", title: "Delta tab" }] })
+    yield* initialize
+    return seeded
+  })
+
+  const tabsInOrder = (windowId: WindowId) =>
+    Effect.map(
+      Tabs.use((tabs) => tabs.query({ windowId })),
+      (inWindow) =>
+        Array.sort(inWindow, byIndex).map((tab) => [
+          Option.getOrElse(tab.url, () => ""),
+          tab.active,
+          Option.isSome(tab.splitViewId),
+        ]),
+    )
+
+  it.effect(
+    "lists the tabs of the window that can be shown beside the active one, leaving out the active tab, Favorites and tabs of other windows",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { windowId } = yield* seedTabs
+          const spotlight = yield* connectSpotlight(windowId)
+
+          const listed = yield* Effect.forEach(["", "tab"], (query) =>
+            Effect.map(spotlight.search(query, "Split"), ({ results }) =>
+              openTabs(results).map(({ title }) => title),
+            ),
+          )
+
+          expect(listed.map((titles) => titles.toSorted())).toStrictEqual([
+            ["Beta tab", "Gamma tab"],
+            ["Beta tab", "Gamma tab"],
+          ])
+        }),
+      ),
+  )
+
+  it.effect("finds no commands or Spaces, which can't be shown beside a tab", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId } = yield* seedTabs
+        const spotlight = yield* connectSpotlight(windowId)
+
+        const found = yield* Effect.forEach(["duplicate", "home"], (query) =>
+          Effect.map(spotlight.search(query, "Split"), ({ results }) =>
+            results.map(({ _tag }) => _tag),
+          ),
+        )
+
+        expect(found).toStrictEqual([["SearchWeb"], ["SearchWeb"]])
+      }),
+    ),
+  )
+
+  it.effect("a typed address opens on the right of the active tab, split with it and shown", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId } = yield* seedTabs
+        const spotlight = yield* connectSpotlight(windowId)
+
+        const outcome = yield* spotlight.choose(
+          { _tag: "OpenUrl", url: "https://new.example/" },
+          "SplitView",
+        )
+
+        expect([outcome, yield* tabsInOrder(windowId)]).toStrictEqual([
+          { _tag: "Succeeded" },
+          [
+            ["https://calendar.example/", false, false],
+            ["https://alpha.example/", false, true],
+            ["https://new.example/", true, true],
+            ["https://beta.example/", false, false],
+            ["https://gamma.example/", false, false],
+          ],
+        ])
+      }),
+    ),
+  )
+
+  it.effect("the page opened beside the active tab joins the Space shown in the window", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const { windowId } = yield* seedTabs
+        yield* run({ _tag: "CreateSpace", windowId, name: SpaceName.make("Work") })
+        const [work] = (yield* KatipState.use((state) => state.spaces.get)).filter(
+          (space) => space.name === "Work",
+        )
+        yield* run({
+          _tag: "SwitchSpace",
+          windowId,
+          spaceId: work?.id ?? (yield* Effect.die("no Space")),
+        })
+        const spotlight = yield* connectSpotlight(windowId)
+
+        yield* spotlight.choose({ _tag: "OpenUrl", url: "https://new.example/" }, "SplitView")
+
+        const { results } = yield* spotlight.search("new.example")
+        expect(openTabs(results).map(({ spaceName }) => spaceName)).toStrictEqual(["Work"])
+      }),
+    ),
+  )
+
+  it.effect(
+    "an open tab chosen moves to the right of the active tab, split with it and shown",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const { windowId, tabIds } = yield* seedTabs
+          const spotlight = yield* connectSpotlight(windowId)
+          const [gamma] = openTabs((yield* spotlight.search("gamma", "Split")).results)
+
+          const outcome = yield* spotlight.choose(
+            gamma ?? (yield* Effect.die("no result")),
+            "SplitView",
+          )
+
+          expect([outcome, gamma?.tabId === tabIds[3], yield* tabsInOrder(windowId)]).toStrictEqual(
+            [
+              { _tag: "Succeeded" },
+              true,
+              [
+                ["https://calendar.example/", false, false],
+                ["https://alpha.example/", false, true],
+                ["https://gamma.example/", true, true],
+                ["https://beta.example/", false, false],
+              ],
+            ],
+          )
+        }),
+      ),
+  )
+
+  it.effect("a web search opens on the right of the active tab, split with it and shown", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const fake = yield* FakeBrowser
+        const { windowId } = yield* fake.seedWindow({
+          tabs: [{ url: "https://alpha.example/", active: true }],
+        })
+        yield* initialize
+        const spotlight = yield* connectSpotlight(windowId)
+
+        yield* spotlight.choose({ _tag: "SearchWeb", query: "effect ts" }, "SplitView")
+
+        expect(yield* tabsInOrder(windowId)).toStrictEqual([
+          ["https://alpha.example/", false, true],
+          [fakeSearchUrl("effect ts"), true, true],
+        ])
+      }),
+    ),
+  )
+
+  it.effect("when the active tab is already in a split view, opens nothing and says why", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const fake = yield* FakeBrowser
+        const { windowId } = yield* fake.seedWindow({
+          tabs: [
+            { url: "https://a.example/", split: "pair", active: true },
+            { url: "https://b.example/", split: "pair" },
+          ],
+        })
+        yield* initialize
+        const spotlight = yield* connectSpotlight(windowId)
+
+        const outcome = yield* spotlight.choose(
+          { _tag: "OpenUrl", url: "https://new.example/" },
+          "SplitView",
+        )
+
+        expect([outcome, (yield* tabsInOrder(windowId)).length]).toStrictEqual([
+          { _tag: "Failed", reason: "This tab is already in a split view" },
+          2,
         ])
       }),
     ),
@@ -1831,6 +2780,129 @@ describe("Spotlight history mode", () => {
           ])
         }),
       ),
+  )
+})
+
+describe("Spotlight and files on this computer", () => {
+  const tabUrlsOf = (windowId: WindowId) =>
+    Effect.map(
+      Tabs.use((tabs) => tabs.query({ windowId })),
+      (tabs) => tabs.map((tab) => Option.getOrNull(tab.url)),
+    )
+
+  it.effect("a path typed is opened as a file, with the spaces in its names kept", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const fake = yield* FakeBrowser
+        const { windowId } = yield* fake.seedWindow({ tabs: [{ url: "https://a.example/" }] })
+        yield* initialize
+        yield* (yield* FakePermissions).allowFileUrls(true)
+        const spotlight = yield* connectSpotlight(windowId)
+
+        const { results } = yield* spotlight.search("/Users/me/My Notes/a.html")
+
+        expect(results[0]).toStrictEqual({
+          _tag: "OpenUrl",
+          url: "file:///Users/me/My%20Notes/a.html",
+        })
+      }),
+    ),
+  )
+
+  it.effect(
+    "while the browser doesn't let Katip open file URLs, a file typed is offered as allowing them instead",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const fake = yield* FakeBrowser
+          const { windowId } = yield* fake.seedWindow({ tabs: [{ url: "https://a.example/" }] })
+          yield* initialize
+          const spotlight = yield* connectSpotlight(windowId)
+
+          const typed = yield* spotlight.search("file:///Users/me/a.html")
+          const inSplitMode = yield* spotlight.search("/Users/me/a.html", "Split")
+
+          expect([typed.results[0], inSplitMode.results[0]]).toStrictEqual([
+            { _tag: "AllowFileUrls" },
+            { _tag: "AllowFileUrls" },
+          ])
+        }),
+      ),
+  )
+
+  it.effect(
+    "choosing to allow file URLs opens Katip's page among the browser's extensions, in the calling window",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const fake = yield* FakeBrowser
+          const { windowId } = yield* fake.seedWindow({ tabs: [{ url: "https://a.example/" }] })
+          yield* initialize
+          const spotlight = yield* connectSpotlight(windowId)
+
+          const outcome = yield* spotlight.choose({ _tag: "AllowFileUrls" })
+
+          const opened = (yield* (yield* Tabs).query({ windowId, active: true })).map((tab) =>
+            Option.getOrNull(tab.url),
+          )
+          expect([outcome, opened]).toStrictEqual([
+            { _tag: "Succeeded" },
+            ["chrome://extensions/?id=katip-test"],
+          ])
+        }),
+      ),
+  )
+
+  it.effect(
+    "a file from the history, chosen while the browser doesn't let Katip open file URLs, says how to allow it and opens nothing",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const fake = yield* FakeBrowser
+          const { windowId } = yield* fake.seedWindow({ tabs: [{ url: "https://a.example/" }] })
+          yield* initialize
+          const spotlight = yield* connectSpotlight(windowId)
+
+          const outcome = yield* spotlight.choose({
+            _tag: "History",
+            title: "a.html",
+            url: "file:///Users/me/a.html",
+            lastVisitedAt: 0,
+          })
+
+          expect([outcome, yield* tabUrlsOf(windowId)]).toStrictEqual([
+            {
+              _tag: "Failed",
+              reason: "To open files, allow access to file URLs in Katip's extension settings",
+            },
+            ["https://a.example/"],
+          ])
+        }),
+      ),
+  )
+
+  it.effect("a file from the history opens once the browser lets Katip open file URLs", () =>
+    inBackground(
+      Effect.gen(function* () {
+        const fake = yield* FakeBrowser
+        const { windowId } = yield* fake.seedWindow({ tabs: [{ url: "https://a.example/" }] })
+        yield* initialize
+        yield* (yield* FakePermissions).allowFileUrls(true)
+        const spotlight = yield* connectSpotlight(windowId)
+
+        const outcome = yield* spotlight.choose({
+          _tag: "History",
+          title: "a.html",
+          url: "file:///Users/me/a.html",
+          lastVisitedAt: 0,
+        })
+
+        expect([outcome, yield* tabUrlsOf(windowId)]).toStrictEqual([
+          { _tag: "Succeeded" },
+          ["https://a.example/", "file:///Users/me/a.html"],
+        ])
+      }),
+    ),
   )
 })
 

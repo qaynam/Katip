@@ -254,8 +254,8 @@ const searchSingleKind = <C extends SearchCandidate>(
  * With an input, lists the candidates whose title or URL contains every term, strongest match
  * first, with an entry that searches the web for the input right after the first entry, as the
  * browser's address bar puts its search second. When the input looks like a URL, an entry that
- * opens it is added too: first when the input spells out the scheme, otherwise right after the
- * candidates. When no candidate holds the input as typed, only with a typo forgiven, the entries
+ * opens it is added too: first when the input spells out the scheme or is a path from the root of
+ * the disk, otherwise right after the candidates. When no candidate holds the input as typed, only with a typo forgiven, the entries
  * that open it or search for it come first instead, as in the browser's address bar: what was typed
  * is then more likely meant to be searched for.
  *
@@ -280,16 +280,16 @@ export const searchSpotlight = <C extends SearchCandidate>(
     options.limit,
   )
   const matches = asEntries(ranked, options.limit)
-  const openUrl = Option.map(urlFromInput(input), ({ url, hasScheme }) => ({
-    hasScheme,
+  const openUrl = Option.map(urlFromInput(input), ({ url, isExplicit }) => ({
+    isExplicit,
     entry: { _tag: "OpenUrl", url } as const,
   }))
   const searchWeb = { _tag: "SearchWeb", query: input.trim() } as const
   if (!ranked.some((candidate) => holdsAsTyped(candidate, terms))) {
     return [...Option.toArray(openUrl).map(({ entry }) => entry), searchWeb, ...matches]
   }
-  const openUrlFirst = Option.filter(openUrl, ({ hasScheme }) => hasScheme)
-  const openUrlLast = Option.filter(openUrl, ({ hasScheme }) => !hasScheme)
+  const openUrlFirst = Option.filter(openUrl, ({ isExplicit }) => isExplicit)
+  const openUrlLast = Option.filter(openUrl, ({ isExplicit }) => !isExplicit)
   const [first, ...rest] = [
     ...Option.toArray(openUrlFirst).map(({ entry }) => entry),
     ...matches,

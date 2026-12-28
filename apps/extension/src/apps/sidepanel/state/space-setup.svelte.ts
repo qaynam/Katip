@@ -9,16 +9,19 @@ export interface SpaceSetupSteps {
 type SetupTarget =
   | { readonly _tag: "Space"; readonly spaceId: SpaceId }
   | { readonly _tag: "NextCreated"; readonly knownSpaceIds: ReadonlySet<SpaceId> }
+  | { readonly _tag: "Shown" }
 
 interface SetupRequest {
   readonly target: SetupTarget
   readonly steps: SpaceSetupSteps
 }
 
-const isTargeted = (target: SetupTarget, activeSpaceId: SpaceId) =>
-  target._tag === "Space"
+const isTargeted = (target: SetupTarget, activeSpaceId: SpaceId) => {
+  if (target._tag === "Shown") return true
+  return target._tag === "Space"
     ? target.spaceId === activeSpaceId
     : !target.knownSpaceIds.has(activeSpaceId)
+}
 
 // Renaming or editing the theme can only start once the Space is shown in the sidebar.
 // Since either the switch/create outcome or the view may arrive first, the request is kept
@@ -33,6 +36,10 @@ export class PendingSpaceSetup {
   /** The first Space shown that isn't in knownSpaceIds is taken to be the newly created one. */
   requestForNextCreated(knownSpaceIds: ReadonlySet<SpaceId>, steps: SpaceSetupSteps) {
     this.#request = { target: { _tag: "NextCreated", knownSpaceIds }, steps }
+  }
+
+  requestForShown(steps: SpaceSetupSteps) {
+    this.#request = { target: { _tag: "Shown" }, steps }
   }
 
   cancel() {

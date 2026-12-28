@@ -1,5 +1,6 @@
 import { Context, Effect, Layer, Match, Option, Ref, Schema, Stream } from "effect"
-import type { BrowserPort, WindowId } from "#platform/browser"
+import type { MediaId } from "#modules/media"
+import type { BrowserPort, TabId, WindowId } from "#platform/browser"
 import {
   SpotlightClientMessage,
   type SpotlightOutcome,
@@ -36,6 +37,8 @@ export class SpotlightHub extends Context.Service<
      *
      * @param choose - Opens the chosen result. `windowId` is the window Spotlight was opened over.
      *   Failures must be returned inside the `SpotlightOutcome`.
+     * @param announce - Tells on the page of `tabId` of the screenshot kept as `mediaId`, and of
+     *   whether Spotlight copied it. Run once Spotlight has closed, or a second after it said so.
      */
     serve<R>(
       port: BrowserPort,
@@ -44,6 +47,11 @@ export class SpotlightHub extends Context.Service<
         result: SpotlightResult,
         target: SpotlightTarget,
       ) => Effect.Effect<SpotlightOutcome, never, R>,
+      announce: (
+        tabId: TabId,
+        mediaId: MediaId,
+        copied: boolean | null,
+      ) => Effect.Effect<void, never, R>,
     ): Effect.Effect<void, never, R>
     /**
      * Keeps `picturing` for the next Spotlight to connect, which runs it once it has answered that
@@ -117,6 +125,11 @@ export class SpotlightHub extends Context.Service<
           result: SpotlightResult,
           target: SpotlightTarget,
         ) => Effect.Effect<SpotlightOutcome, never, R>,
+        announce: (
+          tabId: TabId,
+          mediaId: MediaId,
+          copied: boolean | null,
+        ) => Effect.Effect<void, never, R>,
       ) =>
         // Taken by the Spotlight that connects: one opened later without a picture of its own would
         // otherwise draw this one's page behind its results
@@ -157,6 +170,24 @@ export class SpotlightHub extends Context.Service<
                   Choose: ({ requestId, windowId, result, target }) =>
                     Effect.flatMap(choose(windowId, result, target), (outcome) =>
                       reply(port, { _tag: "ChoiceSettled", requestId, outcome }),
+                    ),
+                  // Not told on the page while Spotlight is still over it: the flash would be
+                  // hidden behind it
+                  ScreenshotCopied: ({ requestId, tabId, mediaId, copied }) =>
+                    Effect.andThen(
+                      reply(port, {
+                        _tag: "ChoiceSettled",
+                        requestId,
+                        outcome: { _tag: "Succeeded" },
+                      }),
+                      Effect.asVoid(
+                        Effect.forkDetach(
+                          Effect.andThen(
+                            Effect.ignore(port.disconnected.pipe(Effect.timeout("1 second"))),
+                            announce(tabId, mediaId, copied),
+                          ),
+                        ),
+                      ),
                     ),
                 })
               const arrive = Effect.fnUntraced(function* (raw: unknown) {

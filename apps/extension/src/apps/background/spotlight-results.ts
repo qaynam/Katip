@@ -1,6 +1,7 @@
 import { Array, Clock, Effect, Match, Option, pipe } from "effect"
 import {
   type Action,
+  actionKeywords,
   actionTitle,
   availableActions,
   type ActionContext,
@@ -17,9 +18,10 @@ import {
   siteUrlOf,
   triggerBeingTyped,
 } from "#modules/bangs"
-import { favoritesOf, type Favorite } from "#modules/favorites"
+import { favoriteOfTab, favoritesOf, type Favorite } from "#modules/favorites"
 import { makeTranslator } from "#modules/i18n"
 import {
+  hasNavigatedAway,
   PinnedBookmarks,
   type PinnedBookmark,
   type PinnedSplit,
@@ -35,6 +37,7 @@ import {
 } from "#modules/site-commands"
 import type { Space, SpaceId } from "#modules/space"
 import {
+  isFileUrl,
   type SearchCandidate,
   searchableTitle,
   searchableUrl,
@@ -42,7 +45,13 @@ import {
   searchTerms,
   type SpotlightEntry,
 } from "#modules/spotlight"
-import { activeSpaceOf, trackedTab, type Workspace } from "#modules/workspace"
+import {
+  activeSpaceOf,
+  isTemporary,
+  type TrackedTab,
+  trackedTab,
+  type Workspace,
+} from "#modules/workspace"
 import {
   type Bookmark,
   type BookmarkId,
@@ -434,17 +443,39 @@ const shortcutOf = (action: Action, environment: ShortcutEnvironment): string | 
       environment.pageShortcuts.copyMarkdownLink
         ? assigned(KeyboardCommand.copyCurrentUrlAsMarkdown)
         : null,
+    TakeScreenshot: () => null,
+    TakeFullPageScreenshot: () => null,
     TogglePin: () => assigned(KeyboardCommand.quickPinToggle),
+    ToggleFavorite: () => null,
+    RenameTab: () => null,
     DuplicateTab: () => null,
-    SplitWithNewTab: () => null,
+    ReloadTab: () => null,
+    HardReloadTab: () => null,
+    OpenInSplitView: () => null,
     Unsplit: () => null,
+    ReverseSplit: () => null,
+    GoBackToPinnedUrl: () => null,
+    ReplacePinnedUrl: () => null,
+    ZoomIn: () => null,
+    ZoomOut: () => null,
+    ResetZoom: () => null,
+    MoveTabToNewWindow: () => null,
+    ViewSource: () => null,
     CloseTab: () => null,
+    ArchiveTab: () => null,
+    CloseOtherTabs: () => null,
+    CloseTabsBelow: () => null,
     ToggleMute: () => null,
     MoveTabToSpace: () => null,
     CloseTemporaryTabs: () => null,
+    UnloadOtherTabs: () => null,
+    CreateSpace: () => null,
+    RenameSpace: () => null,
+    EditSpaceTheme: () => null,
     ToggleSidebar: () => assigned(KeyboardCommand.toggleSidePanel),
     OpenArchive: () => null,
     OpenDownloads: () => null,
+    OpenMedia: () => null,
     SearchHistory: () => null,
     OpenSettings: () => null,
   })
@@ -469,20 +500,54 @@ const splitOf = (tab: BrowserTab, supportsSplitView: boolean): ActionTarget["spl
   return Option.isSome(tab.splitViewId) ? "Split" : "Unsplit"
 }
 
+const kindOf = (tracked: TrackedTab): "Pinned" | "Temporary" | "LiveItem" => {
+  if (tracked.pinned !== null) return "Pinned"
+  return isTemporary(tracked) ? "Temporary" : "LiveItem"
+}
+
+const isWebPage = (url: string) => /^(https?|file):/i.test(url)
+
+const nameOf = Effect.fnUntraced(function* (tab: BrowserTab, tracked: Option.Option<TrackedTab>) {
+  const pageTitle = Option.getOrElse(tab.title, () => urlOf(tab))
+  const pinned = Option.flatMap(tracked, (each) => Option.fromNullishOr(each.pinned))
+  if (Option.isSome(pinned)) {
+    return yield* Bookmarks.use((bookmarks) => bookmarks.get(pinned.value.bookmarkId)).pipe(
+      Effect.map((bookmark) => bookmark.title),
+      Effect.orElseSucceed(() => pageTitle),
+    )
+  }
+  return Option.getOrElse(
+    Option.flatMap(tracked, (each) => Option.fromNullishOr(each.titleOverride)),
+    () => pageTitle,
+  )
+})
+
+const actionTargetOf = Effect.fnUntraced(function* (tab: BrowserTab, workspace: Workspace) {
+  const tabs = yield* Tabs
+  const tracked = trackedTab(workspace, tab.id)
+  return {
+    name: yield* nameOf(tab, tracked),
+    isWebPage: isWebPage(urlOf(tab)),
+    isMuted: tab.muted,
+    split: splitOf(tab, tabs.supportsSplitView),
+    isFavorite: Option.isSome(favoriteOfTab(yield* (yield* KatipState).favoriteTabs.get, tab.id)),
+    membership: Option.map(tracked, (each) => ({
+      spaceId: each.spaceId,
+      kind: kindOf(each),
+      hasLeftPinnedUrl: each.pinned !== null && hasNavigatedAway(each.pinned.pinnedUrl, urlOf(tab)),
+    })),
+  } satisfies ActionTarget
+})
+
 const actionContextOf = Effect.fnUntraced(function* (callerWindowId: WindowId) {
   const state = yield* KatipState
   const workspace = yield* state.workspace.get
-  const tabs = yield* Tabs
-  const [activeTab] = yield* tabs.query({ windowId: callerWindowId, active: true })
+  const [activeTab] = yield* (yield* Tabs).query({ windowId: callerWindowId, active: true })
   return {
-    activeTab: Option.map(Option.fromNullishOr(activeTab), (tab) => ({
-      isMuted: tab.muted,
-      split: splitOf(tab, tabs.supportsSplitView),
-      membership: Option.map(trackedTab(workspace, tab.id), ({ spaceId, pinned }) => ({
-        spaceId,
-        isPinned: pinned !== null,
-      })),
-    })),
+    activeTab:
+      activeTab === undefined
+        ? Option.none()
+        : Option.some(yield* actionTargetOf(activeTab, workspace)),
     activeSpaceId: activeSpaceOf(workspace, callerWindowId),
     spaces: yield* state.spaces.get,
     isSidebarOpen: yield* (yield* SidebarHub).isSidePanelOpenIn(callerWindowId),
@@ -491,18 +556,22 @@ const actionContextOf = Effect.fnUntraced(function* (callerWindowId: WindowId) {
 
 const english = makeTranslator("en")
 
-// Commands can also be found by their English names, whatever the display language
 const actionCandidates = Effect.fnUntraced(function* (callerWindowId: WindowId) {
   const context = yield* actionContextOf(callerWindowId)
   const translator = yield* currentTranslator
   const environment = yield* shortcutEnvironment
   return availableActions(context).map((action): ResultCandidate => {
     const title = actionTitle(action, context, translator)
-    const englishTitle = actionTitle(action, context, english)
+    const otherNames = new Set([
+      actionTitle(action, context, english),
+      ...actionKeywords(action, translator),
+      ...actionKeywords(action, english),
+    ])
+    otherNames.delete(title)
     return {
       kind: "Action",
       title,
-      keywords: englishTitle === title ? [] : [englishTitle],
+      keywords: [...otherNames],
       url: "",
       lastUsedAt: Option.none(),
       isCurrent: false,
@@ -605,6 +674,44 @@ const bangResultsOrEmpty = (query: string) =>
       Effect.as(Effect.logWarning("Couldn't look up Spotlight's bangs", error), []),
     ),
   )
+
+const opensBesideActiveTab = (candidate: ResultCandidate): boolean =>
+  !candidate.isCurrent &&
+  Match.valueTags(candidate.result, {
+    OpenTab: (tab) => !tab.isFavorite && !tab.isInOtherWindow,
+    Pin: (pin) => !pin.isSplit,
+    Favorite: () => false,
+    Space: () => false,
+    Action: () => false,
+    Bookmark: () => true,
+    History: () => true,
+    SiteCommand: () => true,
+    SiteSearch: () => true,
+    BangSuggestion: () => true,
+    TurnOnHistorySearch: () => false,
+    AllowFileUrls: () => false,
+    OpenUrl: () => true,
+    SearchWeb: () => true,
+  })
+
+const opensFile = (result: SpotlightResult) => result._tag === "OpenUrl" && isFileUrl(result.url)
+
+// Not left to Chrome, which refuses a file URL to an extension not allowed to open them with a
+// reason that says nothing to the reader. When the switch can't be read, Chrome is left to decide
+const offeringToAllowFileUrls = Effect.fnUntraced(function* (
+  results: ReadonlyArray<SpotlightResult>,
+) {
+  if (!results.some(opensFile)) return results
+  const allowed = yield* Permissions.use((permissions) => permissions.allowsFileUrls).pipe(
+    Effect.catch((error) =>
+      Effect.as(Effect.logWarning("Couldn't read whether file URLs open", error), true),
+    ),
+  )
+  if (allowed) return results
+  return results.map((result): SpotlightResult =>
+    opensFile(result) ? { _tag: "AllowFileUrls" } : result,
+  )
+})
 
 const toResult = (entry: SpotlightEntry<ResultCandidate>): SpotlightResult =>
   Match.valueTags(entry, {
@@ -746,7 +853,11 @@ export const activeSpaceTheme = Effect.fnUntraced(function* (callerWindowId: Win
  * `Site` returns the site search of the query's bang alone, or nothing when no bang in it is known.
  * `History` returns the whole browsing history alone, the pages of open tabs included, forgiving
  * typos in the pages visited most recently as `All` does; without the `history` permission, it
- * returns {@link SpotlightResult} `TurnOnHistorySearch` alone.
+ * returns {@link SpotlightResult} `TurnOnHistorySearch` alone. `Split` searches as `All` does, for
+ * what can be shown beside the active tab in a split view only: Katip's own commands, Spaces,
+ * Favorites, pinned split views, the active tab and the tabs of other windows are left out. In
+ * either, a file typed is offered as {@link SpotlightResult} `AllowFileUrls` instead while the
+ * browser doesn't let Katip open file URLs.
  *
  * Never fails. When tabs or bookmarks can't be read, they're treated as having no results, and
  * only the items for opening the URL and searching the web are returned.
@@ -774,7 +885,9 @@ export const findSpotlightResults = Effect.fnUntraced(function* (
       spaceTheme: yield* activeSpaceTheme(callerWindowId),
     }
   }
-  const wantsActions = mode === "Actions" || query.trim() !== ""
+  const hasQuery = query.trim() !== ""
+  const wantsActions = mode === "Actions" || (mode === "All" && hasQuery)
+  const wantsSiteCommands = mode === "Actions" || hasQuery
   const nothing = Effect.succeed<ReadonlyArray<ResultCandidate>>([])
   // Not one after another: no part needs what another reads
   const [actions, siteCommands, bangs, others] = yield* Effect.all(
@@ -786,7 +899,7 @@ export const findSpotlightResults = Effect.fnUntraced(function* (
             ),
           )
         : nothing,
-      wantsActions
+      wantsSiteCommands
         ? siteCommandCandidates.pipe(
             Effect.catch((error) =>
               Effect.as(Effect.logWarning("Couldn't gather the site commands", error), []),
@@ -795,7 +908,7 @@ export const findSpotlightResults = Effect.fnUntraced(function* (
         : nothing,
       // In command mode too: a bang typed there is chosen into the usual search
       bangResultsOrEmpty(query),
-      mode === "All"
+      mode === "All" || mode === "Split"
         ? gatherCandidates(callerWindowId, query, sources).pipe(
             Effect.catch((error) =>
               Effect.as(Effect.logWarning("Couldn't gather Spotlight results", error), []),
@@ -811,15 +924,21 @@ export const findSpotlightResults = Effect.fnUntraced(function* (
   if (query.trim() === "!") {
     return { results: bangs, spaceTheme: yield* activeSpaceTheme(callerWindowId) }
   }
+  const candidates = [...others, ...actions, ...siteCommands]
   return {
-    results: [
+    results: yield* offeringToAllowFileUrls([
       ...bangs,
-      ...searchSpotlight(query, [...others, ...actions, ...siteCommands], {
-        mode,
-        now,
-        limit: RESULT_LIMIT,
-      }).map(toResult),
-    ],
+      ...searchSpotlight(
+        query,
+        mode === "Split" ? candidates.filter(opensBesideActiveTab) : candidates,
+        {
+          mode: mode === "Split" ? "All" : mode,
+          now,
+          // Not cut short in command mode, which lists every command
+          limit: mode === "Actions" ? Number.POSITIVE_INFINITY : RESULT_LIMIT,
+        },
+      ).map(toResult),
+    ]),
     spaceTheme: yield* activeSpaceTheme(callerWindowId),
   }
 })

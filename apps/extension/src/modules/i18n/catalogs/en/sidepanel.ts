@@ -33,6 +33,8 @@ export const sidepanel = {
   "sidepanel.space.nameLabel": "Space name",
   "sidepanel.space.switcher": "Switch Space",
   "sidepanel.space.create": "Create Space",
+  "sidepanel.media.open": "Media",
+  "sidepanel.media.openWithNew": "Media, {count} new",
   "sidepanel.space.draft": "New Space",
   "sidepanel.space.draftHint": "Name it, then press Enter to create it.",
   "sidepanel.space.draftCreate": "Create",

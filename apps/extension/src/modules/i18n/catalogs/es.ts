@@ -8,6 +8,7 @@ import { switcher } from "./es/switcher"
 import { background } from "./es/background"
 import { manifest } from "./es/manifest"
 import { onboarding } from "./es/onboarding"
+import { media } from "./es/media"
 
 export const es: Catalog = {
   ...common,
@@ -19,4 +20,5 @@ export const es: Catalog = {
   ...background,
   ...manifest,
   ...onboarding,
+  ...media,
 }

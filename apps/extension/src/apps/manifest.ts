@@ -153,6 +153,7 @@ const manifestOf = (mode: BuildMode, version: string): chrome.runtime.ManifestV3
     // Lets a script into the tab a keyboard shortcut ran on, for that moment only, so the copy
     // notice can show on the page without asking for access to every site
     "activeTab",
+    "unlimitedStorage",
   ],
   // Not required: each is asked for only when its setting is turned on, history search in Spotlight
   // and notifications about live folders, or the downloads when the sidebar's Downloads button is
@@ -196,8 +197,10 @@ const manifestOf = (mode: BuildMode, version: string): chrome.runtime.ManifestV3
     key: mode === "development" ? DEVELOPMENT_PUBLIC_KEY : RELEASE_PUBLIC_KEY,
   }),
   // Browser automation tools can't open extension pages, so development builds let a test page on
-  // localhost connect to the background
+  // localhost connect to the background. They also read the background photos from the site's dev
+  // server, whose files can be read only by a page allowed to reach it
   ...(mode === "development" && {
     externally_connectable: { matches: ["http://localhost/*"] },
+    host_permissions: ["http://localhost/*"],
   }),
 })

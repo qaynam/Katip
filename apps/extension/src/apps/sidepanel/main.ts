@@ -5,6 +5,7 @@ import { SIDEBAR_PORT_NAME } from "#protocol"
 import App from "./App.svelte"
 import { makeChromeDownloads } from "./connection/downloads"
 import { makeStoredLocalePreferences } from "./connection/locale-preferences"
+import { storedNewMedia } from "./connection/stored-new-media"
 import { chromeOriginAccess } from "./connection/origin-access"
 import { chromePageOutputs } from "./connection/page-outputs"
 import { createPortConnection, type SidebarPort } from "./connection/port-connection"
@@ -46,6 +47,7 @@ mount(App, {
     downloads: makeChromeDownloads({
       fileManager: navigator.platform.startsWith("Mac") ? "Finder" : "Folder",
     }),
+    newMedia: storedNewMedia(),
     localePreferences: makeStoredLocalePreferences(),
     browserLanguages: navigator.languages,
     loadTranslator,

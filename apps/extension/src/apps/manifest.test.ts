@@ -27,6 +27,14 @@ describe("the manifest's extension ID", () => {
   it("lets no web page connect to a release build, though its ID is known to everyone", () => {
     expect(buildManifest("production", "1.0.0").externally_connectable).toBeUndefined()
   })
+
+  it("reaches localhost only in a development build, for the photos on the site's dev server", () => {
+    expect([
+      buildManifest("development", "1.0.0").host_permissions,
+      buildManifest("production", "1.0.0").host_permissions,
+      buildManifest("chrome-web-store", "1.0.0").host_permissions,
+    ]).toStrictEqual([["http://localhost/*"], undefined, undefined])
+  })
 })
 
 describe("the Chrome Web Store package's manifest", () => {

@@ -42,3 +42,25 @@ describe("Requests from the Command Palette", () => {
     expect(sidePanel.closedIn).toStrictEqual([1])
   })
 })
+
+describe("The theme editor asked for from the Command Palette", () => {
+  it("opens for the Space shown", async () => {
+    const { connection } = await renderSidebar(view)
+
+    connection.pushShowPanel("SpaceTheme")
+    await tick()
+
+    expect(screen.queryByRole("dialog", { name: "Theme" })).not.toBeNull()
+  })
+
+  it("opens for the first Space shown, when asked before the side panel shows one", async () => {
+    const { connection, pushView } = await renderSidebar(null)
+
+    connection.pushShowPanel("SpaceTheme")
+    await tick()
+    await pushView(view)
+    await tick()
+
+    expect(screen.queryByRole("dialog", { name: "Theme" })).not.toBeNull()
+  })
+})

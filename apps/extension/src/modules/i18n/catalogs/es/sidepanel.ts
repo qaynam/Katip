@@ -35,6 +35,8 @@ export const sidepanel: CatalogSection<"sidepanel"> = {
   "sidepanel.space.nameLabel": "Nombre del espacio",
   "sidepanel.space.switcher": "Cambiar de espacio",
   "sidepanel.space.create": "Crear espacio",
+  "sidepanel.media.open": "Multimedia",
+  "sidepanel.media.openWithNew": "Multimedia, {count} nuevas",
   "sidepanel.space.draft": "Nuevo espacio",
   "sidepanel.space.draftHint": "Ponle un nombre y pulsa Intro para crearlo.",
   "sidepanel.space.draftCreate": "Crear",

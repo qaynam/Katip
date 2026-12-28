@@ -1,8 +1,9 @@
-import { Effect, Option, Schema, Stream } from "effect"
+import { Effect, Match, Option, Schema, Stream } from "effect"
 import { SettingsRepository } from "#modules/settings"
 import { type BrowserPort, type BrowserTab, Tabs } from "#platform/browser"
 import { Scripting } from "#platform/scripting"
 import { PAGE_NOTICE_PORT_NAME, PageNoticeClick } from "#protocol"
+import { openMediaPageFor } from "./media-page"
 import { type PageNotice, showPageToast } from "./page-toast"
 import { SidebarHub } from "./sidebar-hub"
 import { currentTranslator } from "./translation"
@@ -55,13 +56,20 @@ export const noticeBackgroundTab = Effect.fnUntraced(function* (tab: BrowserTab)
 })
 
 // Only to a tab in the window of the page the notice was on: a notice is never about another one
-const switchFromPage = Effect.fnUntraced(function* (port: BrowserPort, click: PageNoticeClick) {
+const answerFromPage = Effect.fnUntraced(function* (port: BrowserPort, click: PageNoticeClick) {
   const pageTabId = Option.flatMap(port.sender, (sender) => sender.tabId)
   if (Option.isNone(pageTabId)) return
   const tabs = yield* Tabs
   const page = yield* tabs.get(pageTabId.value)
-  const tab = yield* tabs.get(click.tabId)
-  if (tab.windowId === page.windowId) yield* tabs.update(tab.id, { active: true })
+  yield* Match.valueTags(click, {
+    SwitchToTab: ({ tabId }) =>
+      Effect.flatMap(tabs.get(tabId), (tab) =>
+        tab.windowId === page.windowId
+          ? Effect.asVoid(tabs.update(tab.id, { active: true }))
+          : Effect.void,
+      ),
+    EditMedia: ({ mediaId }) => openMediaPageFor(page.windowId, mediaId),
+  })
 })
 
 /** Serves the one click a notice on a page sends, then hangs up. */
@@ -71,9 +79,9 @@ export const servePageNotice = (port: BrowserPort) =>
     Effect.flatMap((raw) =>
       Option.match(Option.flatMap(raw, decodeClick), {
         onNone: () => Effect.void,
-        onSome: (click) => switchFromPage(port, click),
+        onSome: (click) => answerFromPage(port, click),
       }),
     ),
-    Effect.catch((error) => Effect.logWarning("Couldn't switch to the tab of a notice", error)),
+    Effect.catch((error) => Effect.logWarning("Couldn't answer a click on a notice", error)),
     Effect.ensuring(port.disconnect),
   )

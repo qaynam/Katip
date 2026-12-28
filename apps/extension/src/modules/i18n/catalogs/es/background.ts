@@ -24,6 +24,8 @@ export const background: CatalogSection<"background"> = {
   "background.archive.notFound": "No se encontró la pestaña archivada",
   "background.spotlight.noActiveSpace": "No se muestra ningún espacio en esta ventana",
   "background.spotlight.cannotOpen": "No se pudo abrir",
+  "background.spotlight.fileUrlsOff":
+    "Para abrir archivos, permite el acceso a URLs de archivo en los ajustes de la extensión Katip",
   "background.operation.failed": "No se pudo completar la operación",
   "background.operation.timedOut": "No terminó a tiempo",
   "background.liveFolder.notFound": "No se encontró la carpeta en vivo",

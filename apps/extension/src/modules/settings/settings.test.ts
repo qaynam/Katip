@@ -21,6 +21,9 @@ describe("defaults", () => {
       spotlightSize: "Normal",
       spotlightPosition: { x: 0.5, y: 0.3 },
       backgroundTabNotices: false,
+      keepPageTextWithScreenshots: true,
+      copyScreenshots: true,
+      openScreenshotsToEdit: false,
     })
   })
 })
@@ -40,6 +43,9 @@ describe("reading stored settings", () => {
       spotlightSize: "Compact",
       spotlightPosition: { x: 0.2, y: 0.6 },
       backgroundTabNotices: true,
+      keepPageTextWithScreenshots: false,
+      copyScreenshots: false,
+      openScreenshotsToEdit: true,
     }
 
     expect(decodeStored(encodeForStorage(saved))).toStrictEqual(saved)

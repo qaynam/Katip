@@ -17,6 +17,7 @@ import {
   type Workspace,
 } from "#modules/workspace"
 import type { BrowserTab, TabId } from "#platform/browser"
+import { MEDIA_PAGE_PATH } from "#protocol"
 import { ExtensionInfo } from "./extension-info"
 import { KatipState } from "./katip-state"
 import { moveAmongTemporary } from "./temporary-order"
@@ -44,6 +45,9 @@ export const placementContext = Effect.gen(function* () {
     spaces: yield* state.spaces.get,
     defaultSpaceId: Option.fromNullishOr(settings.defaultSpaceId),
     extensionOrigin: info.origin,
+    // Not the settings nor the onboarding, which are opened to be done with: the media is browsed
+    // and come back to as a page is
+    ownPagesInSpaces: [new URL(MEDIA_PAGE_PATH, info.origin).href],
     now: yield* Clock.currentTimeMillis,
   } satisfies PlacementContext
 })

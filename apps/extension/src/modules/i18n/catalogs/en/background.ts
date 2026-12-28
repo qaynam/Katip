@@ -24,6 +24,8 @@ export const background = {
   "background.archive.notFound": "Archived tab not found",
   "background.spotlight.noActiveSpace": "No Space is shown in this window",
   "background.spotlight.cannotOpen": "Couldn't open it",
+  "background.spotlight.fileUrlsOff":
+    "To open files, allow access to file URLs in Katip's extension settings",
   "background.operation.failed": "Couldn't complete the operation",
   "background.operation.timedOut": "Didn't finish in time",
   "background.liveFolder.notFound": "Live folder not found",

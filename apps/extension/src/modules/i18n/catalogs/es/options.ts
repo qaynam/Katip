@@ -152,6 +152,16 @@ export const options: CatalogSection<"options"> = {
   "options.commands.copyUrl": "Copiar URL",
   "options.commands.copyMarkdownLink": "Copiar URL como enlace Markdown",
 
+  "options.screenshots.heading": "Capturas de pantalla",
+  "options.screenshots.copy.label": "Copiar cada captura al portapapeles",
+  "options.screenshots.copy.description":
+    "Copia la captura al portapapeles en cuanto se hace, lista para pegar.",
+  "options.screenshots.openEditor.label": "Abrir cada captura para editarla",
+  "options.screenshots.openEditor.description":
+    "Abre la captura en la página Multimedia en cuanto se hace. Si está desactivado, el aviso de la página tiene un botón para abrirla.",
+  "options.screenshots.pageText.label": "Guardar el texto de la página",
+  "options.screenshots.pageText.description":
+    "Guarda con cada captura el texto que se veía en la pantalla, el texto seleccionado y los enlaces, para buscarla después por ellos. Se quedan en este dispositivo.",
   "options.data.heading": "Datos",
   "options.data.export.label": "Exportar tus datos",
   "options.data.export.button": "Exportar",

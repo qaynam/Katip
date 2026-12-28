@@ -14,6 +14,7 @@ import { ArchiveRepository } from "#modules/archive"
 import { BangCatalog } from "#modules/bangs"
 import { takeFavoriteSnapshot } from "#modules/favorites"
 import { LiveFolders, originPatternOf } from "#modules/live-folders"
+import { MediaLibrary } from "#modules/media"
 import { PinnedBookmarks, SpaceFolders } from "#modules/pinned"
 import { SettingsRepository } from "#modules/settings"
 import { SiteCommands } from "#modules/site-commands"
@@ -58,6 +59,7 @@ import { runSidebarCommand } from "./sidebar-commands"
 import { SidebarHub } from "./sidebar-hub"
 import { runSpotlightChoice } from "./spotlight-choice"
 import { SpotlightHub } from "./spotlight-hub"
+import { announceScreenshot } from "./screenshots"
 import { urlOf } from "./tab-admission"
 import { TabPreviews } from "./tab-previews"
 import { TabSounds } from "./tab-sounds"
@@ -323,16 +325,19 @@ export const program = Effect.gen(function* () {
         }
         if (port.name === SPOTLIGHT_PORT_NAME) {
           yield* Effect.forkScoped(
-            spotlight.serve(port, (windowId, result, target) =>
-              serialize(runSpotlightChoice(windowId, result, target)).pipe(
-                Effect.catchTag("TimeoutError", () =>
-                  Effect.andThen(
-                    Effect.logError("A Spotlight choice didn't finish in time"),
-                    timedOut,
+            spotlight.serve(
+              port,
+              (windowId, result, target) =>
+                serialize(runSpotlightChoice(windowId, result, target)).pipe(
+                  Effect.catchTag("TimeoutError", () =>
+                    Effect.andThen(
+                      Effect.logError("A Spotlight choice didn't finish in time"),
+                      timedOut,
+                    ),
                   ),
+                  Effect.tap(() => afterChange),
                 ),
-                Effect.tap(() => afterChange),
-              ),
+              announceScreenshot,
             ),
           )
           return
@@ -432,6 +437,7 @@ export const applicationLayer = Layer.mergeAll(SpotlightHub.layer, TabSwitcherHu
       LiveFolders.layer,
       TabSounds.layer.pipe(Layer.provideMerge(SoundSettings.layer)),
       TabPreviews.layer,
+      MediaLibrary.layer,
     ),
   ),
 )

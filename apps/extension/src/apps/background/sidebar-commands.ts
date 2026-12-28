@@ -86,6 +86,7 @@ import {
 } from "./favorites"
 import { newSpaceId } from "./initialize"
 import { KatipState } from "./katip-state"
+import { showMediaPage } from "./media-page"
 import { openSpotlight } from "./spotlight-window"
 import {
   RefreshAfterOpeningMail,
@@ -1065,6 +1066,7 @@ const archiveCommands = {
 
   OpenDownloadsPage: ({ windowId }: { windowId: WindowId }) =>
     openInActiveSpace(windowId, DOWNLOADS_PAGE_URL),
+  OpenMediaPage: ({ windowId }: { windowId: WindowId }) => showMediaPage(windowId),
 }
 
 const executeCommand = (command: SidebarCommand) =>

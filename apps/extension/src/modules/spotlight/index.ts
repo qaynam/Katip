@@ -14,7 +14,7 @@ export {
   type TextRange,
   typoMatcherFor,
 } from "./search-text"
-export { type UrlInput, urlFromInput } from "./url-input"
+export { isFileUrl, type UrlInput, urlFromInput } from "./url-input"
 export {
   DEFAULT_SPOTLIGHT_POSITION,
   SPOTLIGHT_LAYOUTS,

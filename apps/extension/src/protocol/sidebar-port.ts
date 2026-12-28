@@ -25,8 +25,7 @@ export const CommandOutcome = Schema.Union([
 ])
 export type CommandOutcome = typeof CommandOutcome.Type
 
-/** A view the side panel shows in place of the Space's pins and tabs. */
-export const SidebarPanel = Schema.Literals(["Archive", "Downloads"])
+export const SidebarPanel = Schema.Literals(["Archive", "Downloads", "SpaceTheme"])
 export type SidebarPanel = typeof SidebarPanel.Type
 
 export const ServerMessage = Schema.Union([

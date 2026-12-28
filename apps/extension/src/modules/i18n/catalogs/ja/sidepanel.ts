@@ -33,6 +33,8 @@ export const sidepanel: CatalogSection<"sidepanel"> = {
   "sidepanel.space.nameLabel": "Space の名前",
   "sidepanel.space.switcher": "Space の切り替え",
   "sidepanel.space.create": "Space を作成",
+  "sidepanel.media.open": "メディア",
+  "sidepanel.media.openWithNew": "メディア（新しいもの {count} 件）",
   "sidepanel.space.draft": "新しい Space",
   "sidepanel.space.draftHint": "名前を付けて Enter を押すと作成されます。",
   "sidepanel.space.draftCreate": "作成",

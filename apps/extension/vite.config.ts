@@ -186,6 +186,7 @@ export default defineConfig(({ mode }) => {
           spotlight: fromRoot("./src/apps/spotlight/index.html"),
           switcher: fromRoot("./src/apps/switcher/index.html"),
           onboarding: fromRoot("./src/apps/onboarding/index.html"),
+          media: fromRoot("./src/apps/media/index.html"),
           background: fromRoot("./src/apps/background/main.ts"),
           "page-sound": fromRoot("./src/apps/page-sound/main.ts"),
         },

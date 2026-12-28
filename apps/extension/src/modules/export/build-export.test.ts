@@ -538,6 +538,9 @@ describe("settings", () => {
       spotlightSize: "Large",
       spotlightPosition: { x: 0.5, y: 0.3 },
       backgroundTabNotices: true,
+      keepPageTextWithScreenshots: false,
+      copyScreenshots: false,
+      openScreenshotsToEdit: true,
     } as const
 
     expect(exported(sourcesWith({ settings })).settings).toStrictEqual({

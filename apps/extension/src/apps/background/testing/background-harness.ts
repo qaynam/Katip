@@ -7,7 +7,9 @@ import { KeyboardShortcuts } from "#platform/keyboard-shortcuts"
 import { FakeNotifications } from "#platform/notifications"
 import { FakePermissions } from "#platform/permissions"
 import { FakeScripting } from "#platform/scripting"
+import { FakeMediaStore } from "#platform/media-store"
 import { FakeTabCapture } from "#platform/tab-capture"
+import { FakeTabPages } from "#platform/tab-pages"
 import type { WindowId } from "#platform/browser"
 import {
   ClientMessage,
@@ -34,6 +36,8 @@ export const backgroundTestLayerWith = (browser: typeof FakeBrowser.layer) =>
     FakeHistory.layer,
     FakeScripting.layer,
     FakeTabCapture.layer,
+    FakeTabPages.layer,
+    FakeMediaStore.layer,
     FakeNotifications.layer,
     KeyboardShortcuts.layerTest({}),
     FakePageSound.layer,
