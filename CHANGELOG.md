@@ -12,61 +12,79 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 ## English
 
-The Command Palette now takes screenshots, kept and edited on the new Media page, runs most of the tab and Space commands of the sidebar's menus and many of the browser's, and lets you choose what opens on the right of a split view.
+The Command Palette now takes screenshots that are kept and edited on the new Media page, runs most of the tab and Space commands from the sidebar's menus and many of the browser's, and lets you choose what opens on the right of a split view.
 
 ### 🚀 New
 
-#### Swapping the sides of a split view from the Command Palette
-
-Reverse Split Tabs, which swaps the two tabs of a split view, was only in the sidebar's menu for the split view. It is now also in the Command Palette while a split view is shown.
-
-#### Opening files from their paths in the Command Palette
-
-A path such as /Users/me/notes.html, and a file URL with spaces in its folder or file names, were searched on the web instead of opened. The Command Palette now opens both as files.
-
 #### Screenshots from the Command Palette
 
-Take Screenshot pictures what's on the screen, copies it to the clipboard and shows it small at the top of the page with a button to edit it on the new Media page, and Take Full-Page Screenshot scrolls down the whole page and saves all of it at once. Whether to copy each screenshot, and whether to open it to edit right away, can be set in the Command Palette settings. Opened from the sidebar rather than with its keyboard shortcut, the Command Palette takes screenshots only once Picture Every Page has been chosen in the tab switcher.
+Take Screenshot captures what's on the screen, copies it to the clipboard and shows a small version of it at the top of the page with a button to edit it on the new Media page, and Take Full-Page Screenshot scrolls down the whole page and saves all of it at once. In the Command Palette settings, copying to the clipboard and keeping the page's text can be turned off, and each screenshot can be set to open for editing right away. When opened from the sidebar rather than with its keyboard shortcut, the Command Palette takes screenshots only once Picture Every Page has been chosen in the tab switcher.
+
+![Taking a screenshot of a page from the Command Palette](https://i.gyazo.com/141304728e754274269a7c56a9b05bdf.gif)
+
+![The screenshot settings under Command Palette in Katip's settings](https://i.gyazo.com/3a3c852eefc467720bff60b7ceb222a8.png)
 
 #### Keeping and editing screenshots on the Media page
 
-Screenshots stay on the Media page until they're deleted, shown large in a grid with each site's icon and domain, and the Media button at the bottom of the sidebar shows how many haven't been seen yet. A screenshot chosen in the grid can be laid on a gradient, a color, a photo or a picture of your own, blurred or in grayscale if wanted, put in a macOS or Safari window, and given padding, rounded corners, a shadow and a smaller size before copying or downloading it. Each one keeps what was known when it was taken, such as the page's address and description, the site's name, the author and the publishing date, the visible area, the zoom, the browser and the time zone. The page opens from the Media button, or with Open Media in the Command Palette, and is listed among the Space's tabs like any page.
+Screenshots stay on the Media page until they're deleted, shown as large images in a grid with each site's icon and domain. The search field finds them by the text, the selected text and the links that were on the screen, forgiving a typo or two in longer words. A screenshot chosen in the grid can be placed on a gradient, a color, a photo or a picture of your own, put in a frame that looks like a Mac app or Safari, and given padding, rounded corners and a shadow before you copy or download it. The Media button at the bottom of the sidebar opens the page and shows how many screenshots haven't been seen yet.
+
+![Screenshots on the Media page, with the search field](https://i.gyazo.com/fe44da044d1950631fd75449b3678861.png)
+
+![Editing a screenshot on the Media page, then copying and downloading it](https://i.gyazo.com/f1be91dd629e84b8d255122ba2e4465a.gif)
 
 #### Photos for screenshot backgrounds
 
-The Image tab of a screenshot's background offers ten photos of mountains, forests, clouds seen from orbit and abstract shapes, next to the pictures you upload. They're loaded from Katip's website only when the tab is opened, and each one is kept in the browser after it's first loaded.
+The Image tab for a screenshot's background offers ten photos of mountains, forests, clouds seen from orbit and abstract shapes, next to the pictures you upload. They're loaded from Katip's website only when the tab is opened, and each one is kept in the browser after it's first loaded.
 
-#### Searching screenshots by the text on the screen
-
-Each screenshot also keeps the text shown on the screen, the selected text and the links, and the search field on the Media page finds screenshots by them, forgiving a typo or two in longer words as the Command Palette does and listing first those with every word as typed. They can be left out by turning off Keep the page's text in the Command Palette settings.
+![A screenshot laid on one of the photos, in a frame like a Mac app](https://i.gyazo.com/4f49ec79f3deedaef01855238bcfe97f.png)
 
 #### A link back to where a screenshot was taken
 
-Open Where It Was Taken, at the top of the Media page, opens the page scrolled to where it was being read when the screenshot was taken. If the text there is no longer on the page, the page opens at the top.
+Open Where It Was Taken, at the top of the Media page, opens the page scrolled to where you were reading when the screenshot was taken. If the text there is no longer on the page, the page opens at the top.
+
+![Open Where It Was Taken above a screenshot on the Media page](https://i.gyazo.com/bb25bbe6b46f0c276471b6b3a40d17f4.png)
 
 #### The sidebar's tab and Space commands in the Command Palette
 
 Adding a tab to Favorites, renaming or archiving it, closing the other tabs or those below it, going back to a pinned tab's URL or replacing it, and creating, renaming or editing the theme of a Space could only be done from the sidebar's menus. They are now also commands in the Command Palette, which asks for a name in its own field when one is needed.
 
+![Tab and Space commands in the Command Palette](https://i.gyazo.com/599f3f2a6f463439ff9e8889a8b9957e.png)
+
 #### Reloading, zooming and other browser commands in the Command Palette
 
 The Command Palette now also reloads the tab, with or without the cache, zooms the page in and out a step at a time as the browser's own buttons do, moves the tab to a new window, shows the page's source, and unloads the window's other tabs from memory.
+
+![Zoom In, Zoom Out and Reset Zoom in the Command Palette](https://i.gyazo.com/a74c4add0184dafed847e948a0887864.png)
+
+#### Swapping the sides of a split view from the Command Palette
+
+Reverse Split Tabs, which swaps the two tabs of a split view, was only in the sidebar's menu for the split view. It is now also in the Command Palette while a split view is shown.
+
+![Reverse Split Tabs in the Command Palette over a split view](https://i.gyazo.com/7cafda97f555edc9f985cbc9dd53d6e9.png)
 
 ### ✨ Improved
 
 #### Choosing what opens on the right of a split view in the Command Palette
 
-Split with New Tab opened a new tab page on the right, which put the focus in the browser's address bar, so the page to open had to be typed there. The command is now Open in Split View: the Command Palette stays open, and the address, web search, open tab, bookmark or page from the history chosen in it opens on the right of the current tab.
+Split with New Tab opened a new tab page on the right, which put the focus in the browser's address bar, so the page to open had to be typed there. The command is now Open in Split View: the Command Palette stays open, and the address, web search, open tab, bookmark or page from the history you choose in it opens on the right of the current tab.
 
-#### Commands found by other names in the Command Palette
+![Choosing the page to open on the right with Open in Split View](https://i.gyazo.com/2437cc379df55aa893876900dee0a520.png)
 
-Typing "unsplit" found no command to separate a split view. The commands for split views, screenshots, zooming and more are now also found by other names, such as "unsplit", "swap", "split screen" and "screen capture".
+#### Wider matching of commands in the Command Palette
+
+Commands were found only by the words in their names, so typing "unsplit" found nothing to separate a split view. The commands for split views, screenshots, zooming and more are now also found by the words people often use for them, such as "unsplit", "swap", "split screen" and "screen capture".
+
+![Take Screenshot found by typing screen capture in the Command Palette](https://i.gyazo.com/bf2cca773b3744a3bd6ed3f63599a797.png)
 
 #### Guidance for allowing file access in the Command Palette
 
-Until "Allow access to file URLs", which is off at first, was turned on for Katip in the extension settings, choosing a file in the Command Palette only showed "Couldn't open it". A file typed in it now comes with a suggestion that opens Katip's page in the extension settings, where it can be turned on, and a file chosen from the bookmarks or history says that this access is needed.
+Until "Allow access to file URLs", which is off at first, was turned on for Katip in the extension settings, choosing a file in the Command Palette only showed "Couldn't open it". Typing a file's path or URL in it now shows a suggestion that opens Katip's page in the extension settings, where that setting can be turned on, and choosing a file from the bookmarks or history shows that this access is needed.
 
 ### 🐛 Fixed
+
+#### Files typed as paths in the Command Palette
+
+A path such as /Users/me/notes.html and a file URL with spaces in its folder or file names were searched on the web instead of being opened. Both now open as files.
 
 #### Time counted for archiving inactive tabs automatically
 
@@ -74,61 +92,73 @@ Restarting the browser or updating Katip started every tab's unused time over, s
 
 ## 日本語
 
-コマンドパレットでスクリーンショットを撮り、新しいメディアの画面に残して編集できるようにしたほか、サイドバーのメニューにあるタブや Space の操作の多くとブラウザーの操作を加え、分割ビューの右側に開くページを選べるようにしました。
-
 ### 🚀 新機能
 
-#### コマンドパレットからの分割ビューの左右の入れ替え
+#### 画面キャプチャーする機能
 
-分割ビューの 2 つのタブの左右を入れ替える「左右を入れ替え」は、サイドバーの分割ビューのメニューにしかありませんでした。分割ビューを表示しているときは、コマンドパレットの「分割の左右を入れ替え」でも入れ替えられるようにしました。
+新たに**スクリーンショットを撮る**が追加されました。
 
-#### コマンドパレットでのパスからのファイルの表示
+- 画面に見えている範囲をキャプチャーして、クリップボードにコピーします。
+- キャプチャーした画像をそのまま新しいメディアの画面にて編集することができます。
+- **ページ全体のスクリーンショットを撮る** はページを下まで自動でスクロールしながら撮影します、そして、そのまま保存します。
+- 設定画面の**コマンドパレット**から、クリップボードの自動書き込みや、撮影した後に編集画面を自動で開く設定を変更することができます。
 
-/Users/me/notes.html のようなパスや、フォルダ名・ファイル名に空白を含むファイルの URL を入力すると、ファイルとして開かれず、Web で検索されていました。どちらもファイルとして開くようにしました。
+![コマンドパレットからページのスクリーンショットを撮るところ](https://i.gyazo.com/141304728e754274269a7c56a9b05bdf.gif)
 
-#### コマンドパレットからのスクリーンショット
+![設定の「コマンドパレット」にあるスクリーンショットの設定](https://i.gyazo.com/3a3c852eefc467720bff60b7ceb222a8.png)
 
-「スクリーンショットを撮る」は画面に見えている範囲を撮ってクリップボードにコピーし、ページの右上に小さな画像と、新しいメディアの画面で編集するためのボタンを出します。「ページ全体のスクリーンショットを撮る」はページを下までスクロールしながら撮って、そのまま保存します。コピーするかどうかと、撮ったらすぐ編集画面を開くかどうかは、設定の「コマンドパレット」で選べます。サイドバーのボタンからコマンドパレットを開いたときは、タブスイッチャーで「すべてのページを画像にする」を選ぶまで撮れません。
+#### メディア画面が追加されました。
 
-#### メディアの画面でのスクリーンショットの保存と編集
+- 撮影したスクリーンショットは直接メディア画面に保存されます。
+- メディア画面に保存されたキャプチャー画像はブラウザの中に残ります、外部に保存されることはありません。
+- メディア画面からキャプチャー画像の編集や詳細の確認ができます。
+- キャプチャーした画像にはメタ情報が含まれています、メディア画面の検索から、キーワード検索でキャプチャーした画像や画像内の情報を探すことができます。
 
-撮ったスクリーンショットは削除するまでメディアの画面に残り、サイトのアイコンとドメインを添えて大きめのグリッドで並びます。まだ見ていないものの数は、サイドバーの下のメディアのボタンに出ます。グリッドで選んだスクリーンショットは、グラデーション・色・写真・アップロードした画像を背景に敷いて、必要ならぼかしやグレースケールをかけたり、macOS や Safari のウィンドウの枠を付けたり、余白・角の丸み・影・大きさを選んだりしてから、コピーやダウンロードができます。ページのアドレスや説明、サイト名、著者、公開日、表示領域、拡大率、ブラウザー、タイムゾーンなど、撮ったときの情報も一緒に残ります。メディアの画面は、メディアのボタンかコマンドパレットの「メディアを開く」から開け、ほかのページと同じように Space のタブの一覧に並びます。
+![メディア画面に並んだスクリーンショットと検索欄](https://i.gyazo.com/fe44da044d1950631fd75449b3678861.png)
 
-#### スクリーンショットの背景の写真
+#### スクリーンショットの編集
 
-スクリーンショットの背景の「画像」タブに、山や森、宇宙から見た雲、抽象的な形など 10 枚の写真が、アップロードした画像と並んで出ます。写真はタブを開いたときにだけ Katip のサイトから読み込み、一度読み込んだものはブラウザーの中に残ります。
+- 撮影したスクリーンショット画像を編集することができます、背景をグラデーションや色、写真や自分のアップロードした画像に変更することができます。
+- ソーシャルメディアの投稿やブランディング画像に使ってください。
 
-#### 画面の文字によるスクリーンショットの検索
+![メディア画面でスクリーンショットを編集して、コピーとダウンロードをするところ](https://i.gyazo.com/f1be91dd629e84b8d255122ba2e4465a.gif)
 
-スクリーンショットと一緒に、画面に見えていた文字、選んでいた文字、リンクも残り、メディアの画面の検索欄から、これらの文字で探せます。コマンドパレットと同じく、長めの語なら 1〜2 文字の打ち間違いがあっても見つかり、すべての語がそのまま含まれるものが先に並びます。残したくないときは、設定の「コマンドパレット」で「ページの文字も残す」をオフにしてください。
+![背景に写真を敷き、Mac のアプリのような枠を付けたスクリーンショット](https://i.gyazo.com/4f49ec79f3deedaef01855238bcfe97f.png)
 
-#### スクリーンショットを撮った場所へ戻るリンク
+#### コマンドパレットからほとんどの操作ができるようになりました。
 
-メディアの画面の上にある「撮った場所を開く」を選ぶと、撮ったときに読んでいた位置までスクロールした状態でページが開きます。その位置の文がページからなくなっているときは、ページの先頭が開きます。
+- 今までは一部の機能しかコマンドパレットからできませんでしたが、これからはほとんどのブラウザ操作がコマンドパレットから行えるようになりました。
+- Favorites への追加、タブの名前の変更やアーカイブ、他のタブや下のタブを閉じる操作、ピンした URL に戻す操作や置き換える操作、Space の作成・名前の変更・テーマの編集などなど(...etc)
 
-#### コマンドパレットからのタブと Space の操作
+![コマンドパレットのタブと Space のコマンド](https://i.gyazo.com/599f3f2a6f463439ff9e8889a8b9957e.png)
 
-Favorites への追加、タブの名前の変更やアーカイブ、他のタブや下のタブを閉じる操作、ピンした URL に戻す・置き換える操作、Space の作成・名前の変更・テーマの編集は、サイドバーのメニューからしかできませんでした。これらをコマンドパレットのコマンドとしても使えるようにし、名前が要るものはコマンドパレットの入力欄で入力できるようにしました。
-
-#### コマンドパレットからの再読み込みや拡大縮小などのブラウザーの操作
-
-コマンドパレットから、タブの再読み込み（キャッシュを使わない再読み込みも）、ブラウザーのボタンと同じ段階でのページの拡大・縮小、タブの新しいウィンドウへの移動、ページのソースの表示、ウィンドウの他のタブのメモリからの解放ができるようにしました。
+![コマンドパレットの拡大・縮小のコマンド](https://i.gyazo.com/a74c4add0184dafed847e948a0887864.png)
 
 ### ✨ 改善
 
 #### コマンドパレットでの分割ビューの右側のページの選択
 
-「新しいタブと分割」は右側に新しいタブのページを開くため、ブラウザーのアドレスバーにフォーカスが移り、開くページをアドレスバーに入力する必要がありました。コマンドを「分割して開く」に変え、コマンドパレットを開いたまま、そこで選んだ URL・Web 検索・開いているタブ・ブックマーク・履歴を今のタブの右側に開くようにしました。
+- 今までは「新しいタブと分割」は右側に新しいタブのページを開くため、ブラウザーのアドレスバーにフォーカスが移り、開くページをアドレスバーに入力する必要がありました。
+- コマンドを「分割して開く」に変え、コマンドパレットを開いたまま、そこで選んだ URL・Web 検索・開いているタブ・ブックマーク・履歴を今のタブの右側に開けるようにしました。
 
-#### コマンドの別名での検索
+![「分割して開く」で右側に開くページを選ぶところ](https://i.gyazo.com/2437cc379df55aa893876900dee0a520.png)
 
-「分割解消」や「unsplit」と入力しても「分割を解除」が見つかりませんでした。分割ビューやスクリーンショット、拡大縮小などのコマンドを、「分割解消」「左右反転」「画面分割」「スクショ」などの別名でも見つかるようにしました。
+#### コマンドパレットでのコマンドの見つかりやすさの改善
+
+- 今まではコマンドは名前に含まれる言葉でしか見つからず、「分割解消」や「unsplit」と入力しても「分割を解除」が見つかりませんでした。
+- 分割ビューやスクリーンショット、拡大縮小などのコマンドが、「分割解消」「左右反転」「画面分割」「スクショ」など、よく使われる言い方でも見つかるようにしました。
+
+![コマンドパレットに「screen capture」と入力して「スクリーンショットを撮る」が出たところ](https://i.gyazo.com/bf2cca773b3744a3bd6ed3f63599a797.png)
 
 #### コマンドパレットでのファイルを開く許可の案内
 
-拡張機能の設定の「ファイルの URL へのアクセスを許可する」は最初はオフで、オンにするまではコマンドパレットでファイルを選んでも「開けませんでした」としか出ませんでした。ファイルのパスや URL を入力したときは、この設定をオンにできる Katip の拡張機能のページを開く候補を出し、ブックマークや履歴のファイルを選んだときは、この許可が必要なことを表示するようにしました。
+- 今までは拡張機能の設定の「ファイルの URL へのアクセスを許可する」がオフになっていると、オンにするまではコマンドパレットでファイルを選んでも「開けませんでした」としか出ませんでした。ファイルのパスや URL を入力したときは、この設定をオンにできる Katip の拡張機能のページを開く候補を出し、ブックマークや履歴のファイルを選んだときは、この許可が必要なことを表示するようにしました。
 
 ### 🐛 修正
+
+#### コマンドパレットに入力したファイルのパスの扱い
+
+/Users/me/notes.html のようなパスや、フォルダ名・ファイル名に空白を含むファイルの URL を入力すると、ファイルとして開かれず、Web で検索されていました。どちらもファイルとして開くようにしました。
 
 #### 使っていないタブを自動でアーカイブするまでの時間の数え方
 
