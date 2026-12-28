@@ -43,9 +43,16 @@ export const WindowSpace = Schema.Struct({
 })
 export type WindowSpace = typeof WindowSpace.Type
 
+export const FrontTab = Schema.Struct({
+  windowId: WindowId,
+  tabId: TabId,
+})
+export type FrontTab = typeof FrontTab.Type
+
 export const Workspace = Schema.Struct({
   tabs: Schema.Array(TrackedTab),
   windows: Schema.Array(WindowSpace),
+  frontTabs: Schema.optionalKey(Schema.Array(FrontTab)),
 })
 export type Workspace = typeof Workspace.Type
 
@@ -120,6 +127,9 @@ export const switchSpace = (
 export const forgetWindow = (workspace: Workspace, windowId: WindowId): Workspace => ({
   ...workspace,
   windows: workspace.windows.filter((window) => window.windowId !== windowId),
+  ...(workspace.frontTabs === undefined
+    ? {}
+    : { frontTabs: workspace.frontTabs.filter((front) => front.windowId !== windowId) }),
 })
 
 /**
@@ -199,18 +209,66 @@ export const forgetTab = (workspace: Workspace, tabId: TabId): Workspace => ({
   tabs: workspace.tabs.filter((tab) => tab.tabId !== tabId),
 })
 
-export const replaceTab = (workspace: Workspace, oldTabId: TabId, newTabId: TabId): Workspace =>
-  updateTab(forgetTab(workspace, newTabId), oldTabId, (tab) => ({ ...tab, tabId: newTabId }))
+export const replaceTab = (workspace: Workspace, oldTabId: TabId, newTabId: TabId): Workspace => {
+  const replaced = updateTab(forgetTab(workspace, newTabId), oldTabId, (tab) => ({
+    ...tab,
+    tabId: newTabId,
+  }))
+  return workspace.frontTabs === undefined
+    ? replaced
+    : {
+        ...replaced,
+        frontTabs: workspace.frontTabs.map((front) =>
+          front.tabId === oldTabId ? { ...front, tabId: newTabId } : front,
+        ),
+      }
+}
 
-export const recordActivation = (
-  workspace: Workspace,
-  activation: { readonly tabId: TabId; readonly windowId: WindowId; readonly now: number },
-): Workspace =>
-  Option.match(findTab(workspace, activation.tabId), {
+export interface Activation {
+  readonly tabId: TabId
+  readonly windowId: WindowId
+  readonly now: number
+}
+
+const frontTabOf = (workspace: Workspace, windowId: WindowId) =>
+  Array.findFirst(workspace.frontTabs ?? [], (front) => front.windowId === windowId)
+
+export const bringToFront = (workspace: Workspace, activation: Activation): Workspace => {
+  const left = Option.filter(
+    Option.map(frontTabOf(workspace, activation.windowId), (front) => front.tabId),
+    (tabId) => tabId !== activation.tabId,
+  )
+  const withLeft = Option.match(left, {
     onNone: () => workspace,
+    onSome: (tabId) =>
+      updateTab(workspace, tabId, (tab) => ({ ...tab, lastActiveAt: activation.now })),
+  })
+  return {
+    ...withLeft,
+    frontTabs: [
+      ...(workspace.frontTabs ?? []).filter((front) => front.windowId !== activation.windowId),
+      { windowId: activation.windowId, tabId: activation.tabId },
+    ],
+  }
+}
+
+export const rememberFrontTabs = (
+  workspace: Workspace,
+  fronts: ReadonlyArray<FrontTab>,
+): Workspace => {
+  const unknown = fronts.filter((front) => Option.isNone(frontTabOf(workspace, front.windowId)))
+  return unknown.length === 0
+    ? workspace
+    : { ...workspace, frontTabs: [...(workspace.frontTabs ?? []), ...unknown] }
+}
+
+export const recordActivation = (workspace: Workspace, activation: Activation): Workspace => {
+  const fronted = bringToFront(workspace, activation)
+  return Option.match(findTab(fronted, activation.tabId), {
+    onNone: () => fronted,
     onSome: (tab) =>
       switchSpace(
-        updateTab(workspace, tab.tabId, (tracked) => ({
+        updateTab(fronted, tab.tabId, (tracked) => ({
           ...tracked,
           lastActiveAt: activation.now,
         })),
@@ -218,6 +276,7 @@ export const recordActivation = (
         tab.spaceId,
       ),
   })
+}
 
 export const isTemporary = (tab: TrackedTab): boolean =>
   tab.pinned === null && tab.liveItem === null

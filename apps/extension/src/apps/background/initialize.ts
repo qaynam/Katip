@@ -5,6 +5,7 @@ import { addSpace, SpaceId, SpaceName, type SpaceList } from "#modules/space"
 import {
   activeSpaceOf,
   forgetTab,
+  rememberFrontTabs,
   RESTORE_WINDOW_MS,
   spaceOf,
   startRestore,
@@ -141,6 +142,12 @@ export const initialize = Effect.gen(function* () {
     { discard: true },
   )
   yield* Effect.forEach(tabs, admitTab, { discard: true })
+  yield* state.workspace.update((workspace) =>
+    rememberFrontTabs(
+      workspace,
+      tabs.filter((tab) => tab.active).map((tab) => ({ windowId: tab.windowId, tabId: tab.id })),
+    ),
+  )
   yield* showSpacesOfActiveTabs(tabs)
   // The active pinned tab comes first: the Space of its Favorite is the one its window shows, which
   // the other pinned tabs there are then the Favorites of

@@ -1,4 +1,4 @@
-import { Array, Option, pipe, Schema } from "effect"
+import { Array, Effect, Option, pipe, Schema } from "effect"
 import { SpaceId } from "#modules/space"
 import type { TabId } from "#platform/browser"
 import { OptionalLiveItemBinding, PinnedBinding, trackedTab, type Workspace } from "./workspace"
@@ -9,6 +9,9 @@ export const RestoreRecord = Schema.Struct({
   pinned: Schema.NullOr(PinnedBinding),
   liveItem: OptionalLiveItemBinding,
   titleOverride: Schema.NullOr(Schema.String),
+  lastActiveAt: Schema.NullOr(Schema.Number).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null)),
+  ),
 })
 export type RestoreRecord = typeof RestoreRecord.Type
 
@@ -45,6 +48,7 @@ export const takeSnapshot = (
             pinned: tab.pinned,
             liveItem: tab.liveItem,
             titleOverride: tab.titleOverride,
+            lastActiveAt: tab.lastActiveAt,
           })),
     ),
   )
@@ -80,6 +84,9 @@ export const claimRestoreRecord = (
         ]),
       )
 
+// Not reset to the time of restoring: then a browser restarted, or Katip updated, more often than
+// auto archive's threshold would keep every tab from ever being archived. Never later than now,
+// though, which a clock set back since would make it, keeping the tab longer than it was left for
 export const restoreTab = (
   workspace: Workspace,
   tabId: TabId,
@@ -95,7 +102,7 @@ export const restoreTab = (
       pinned: record.pinned,
       liveItem: record.liveItem,
       titleOverride: record.titleOverride,
-      lastActiveAt: now,
+      lastActiveAt: record.lastActiveAt === null ? now : Math.min(record.lastActiveAt, now),
     },
   ],
 })

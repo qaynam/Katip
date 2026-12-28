@@ -3,9 +3,11 @@ export {
   assignTab,
   bindLiveItem,
   bindPinned,
+  bringToFront,
   emptyWorkspace,
   forgetTab,
   forgetWindow,
+  FrontTab,
   isNewTabPage,
   isTemporary,
   LiveItemBinding,
@@ -13,6 +15,7 @@ export {
   PinnedBinding,
   recordActivation,
   releaseSpace,
+  rememberFrontTabs,
   replaceTab,
   setTitleOverride,
   shownSpaceOf,
@@ -31,7 +34,7 @@ export {
   WindowSpace,
   Workspace,
 } from "./workspace"
-export type { NewTab, PlacementContext } from "./workspace"
+export type { Activation, NewTab, PlacementContext } from "./workspace"
 export {
   claimRestoreRecord,
   RESTORE_WINDOW_MS,

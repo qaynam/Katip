@@ -1,5 +1,6 @@
 import { Clock, Effect, Match, Option } from "effect"
 import {
+  bringToFront,
   forgetTab,
   forgetWindow,
   recordActivation,
@@ -80,7 +81,8 @@ const handleTabActivated = Effect.fnUntraced(function* (activation: {
   yield* state.workspace.update((workspace) =>
     Option.match(favoriteSpace, {
       onNone: () => recordActivation(workspace, { ...activation, now }),
-      onSome: (spaceId) => switchSpace(workspace, activation.windowId, spaceId),
+      onSome: (spaceId) =>
+        switchSpace(bringToFront(workspace, { ...activation, now }), activation.windowId, spaceId),
     }),
   )
 })

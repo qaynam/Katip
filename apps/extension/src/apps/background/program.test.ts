@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Array, Effect, Layer, Option, type Scope } from "effect"
+import { Array, Clock, Effect, Layer, Option, type Scope } from "effect"
 import { FakeBrowser, type TabSeed } from "#platform/browser-testing"
 import { themeOf } from "#modules/theme"
 import { ClipboardRecorder } from "#platform/clipboard"
@@ -1964,5 +1964,114 @@ describe("auto archive", () => {
         })
       }),
     ),
+  )
+
+  const autoArchiveEveryMinute = (fake: FakeBrowser["Service"]) =>
+    Effect.andThen(
+      fake.seedStorage("sync", {
+        "katip/settings": { autoArchive: { enabled: true, idleMinutes: 1 } },
+      }),
+      fake.seedStorage("local", { "katip/spaces": [{ id: "home", name: "Home", color: "grey" }] }),
+    )
+
+  const untilScheduled = eventually(
+    Effect.map(
+      Alarms.use((alarms) => alarms.getAll),
+      (all) => Array.findFirst(all, (alarm) => alarm.name === "katip/auto-archive"),
+    ),
+  )
+
+  it.live(
+    "after a restart, a tab goes by the time it was last in front before it, not the time of restarting",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const fake = yield* FakeBrowser
+          yield* autoArchiveEveryMinute(fake)
+          const now = yield* Clock.currentTimeMillis
+          const recordOf = (url: string, lastActiveAt: number) => ({
+            url,
+            spaceId: "home",
+            pinned: null,
+            titleOverride: null,
+            lastActiveAt,
+          })
+          yield* fake.seedStorage("local", {
+            "katip/restore-snapshot": [
+              recordOf("https://front.example/", now - 600_000),
+              recordOf("https://stale.example/", now - 600_000),
+              recordOf("https://recent.example/", now - 10_000),
+            ],
+          })
+          const { windowId } = yield* fake.seedWindow({
+            tabs: [
+              { url: "https://front.example/", title: "Front", active: true },
+              { url: "https://stale.example/", title: "Stale" },
+              { url: "https://recent.example/", title: "Recent" },
+            ],
+          })
+          yield* startBackground
+          const sidebar = yield* openSidebar(windowId)
+          yield* untilScheduled
+          yield* sidebar.viewWhere((v) =>
+            Option.exists(temporaryTitles(v, "Home"), (titles) => titles.length === 3),
+          )
+
+          yield* fake.fireAlarm("katip/auto-archive")
+          const view = yield* sidebar.viewWhere((v) => v.archive.length === 1)
+
+          expect([
+            view.archive.map((entry) => entry.title),
+            Option.map(temporaryTitles(view, "Home"), (titles) => titles.toSorted()),
+          ]).toStrictEqual([["Stale"], Option.some(["Front", "Recent"])])
+        }),
+      ),
+  )
+
+  it.live(
+    "a tab long in front isn't archived right after it's left: its time is when it was left",
+    () =>
+      inBackground(
+        Effect.gen(function* () {
+          const fake = yield* FakeBrowser
+          yield* autoArchiveEveryMinute(fake)
+          const { windowId, tabIds } = yield* fake.seedWindow({
+            tabs: [
+              { url: "https://read.example/", title: "Read for long", active: true },
+              { url: "https://next.example/", title: "Next" },
+              { url: "https://idle.example/", title: "Idle" },
+            ],
+          })
+          yield* fake.seedStorage("session", {
+            "katip/workspace": {
+              tabs: tabIds.map((tabId) => ({
+                tabId,
+                spaceId: "home",
+                pinned: null,
+                titleOverride: null,
+                lastActiveAt: 0,
+              })),
+              windows: [{ windowId, activeSpaceId: "home" }],
+            },
+          })
+          yield* startBackground
+          const sidebar = yield* openSidebar(windowId)
+          yield* untilScheduled
+
+          yield* Tabs.use((tabs) => tabs.update(TabId.make(tabIds[1]), { active: true }))
+          yield* sidebar.viewWhere((v) =>
+            Option.exists(spaceNamed(v, "Home"), (space) =>
+              temporaryTabsIn(space).some((tab) => tab.title === "Next" && tab.isActive),
+            ),
+          )
+          yield* fake.fireAlarm("katip/auto-archive")
+          const view = yield* sidebar.viewWhere((v) => v.archive.length === 1)
+
+          expect([
+            view.archive.map((entry) => entry.title),
+            Option.map(temporaryTitles(view, "Home"), (titles) => titles.toSorted()),
+          ]).toStrictEqual([["Idle"], Option.some(["Next", "Read for long"])])
+        }),
+      ),
   )
 })

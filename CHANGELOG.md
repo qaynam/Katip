@@ -8,6 +8,28 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 各言語の冒頭にそのバージョンの要約を 1 文で記載し、その下に変更内容を「新機能」「改善」「修正」に分類して、変更ごとに短い見出しを付けて説明します。
 
+## Unreleased
+
+## English
+
+Tabs are now archived automatically by the time they were last left, through browser restarts and Katip updates.
+
+### 🐛 Fixed
+
+#### Time counted for archiving inactive tabs automatically
+
+Restarting the browser or updating Katip started every tab's unused time over, so tabs were never archived when that happened more often than the chosen time, and a tab used for a long while was archived soon after it was left. The time is now counted from when each tab was last left, and kept through restarts and updates.
+
+## 日本語
+
+使っていないタブを自動でアーカイブするまでの時間を、ブラウザーの再起動や Katip の更新のあとも、タブから最後に離れたときから数えるようにしました。
+
+### 🐛 修正
+
+#### 使っていないタブを自動でアーカイブするまでの時間の数え方
+
+ブラウザーの再起動や Katip の更新のたびにすべてのタブの使っていない時間が数え直しになり、設定した時間より短い間隔で再起動や更新をするとタブがアーカイブされなかったほか、長く使っていたタブは離れてすぐにアーカイブされていました。タブから最後に離れたときから数え、再起動や更新のあとも続けて数えるようにしました。
+
 ## 1.18.2 — 2026-12-11
 
 ## English

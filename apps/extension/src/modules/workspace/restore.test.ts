@@ -9,7 +9,7 @@ import {
   restoreTab,
   startRestore,
   takeSnapshot,
-  type RestoreRecord,
+  RestoreRecord,
 } from "./restore"
 import {
   assignTab,
@@ -30,6 +30,7 @@ const record = (url: string, overrides: Partial<RestoreRecord> = {}): RestoreRec
   pinned: null,
   liveItem: null,
   titleOverride: null,
+  lastActiveAt: null,
   ...overrides,
 })
 
@@ -51,6 +52,14 @@ describe("snapshots", () => {
       ["https://b.example/", "work"],
       ["https://a.example/", "home"],
     ])
+  })
+
+  it("record when each tab was last in front, to be kept through the restart", () => {
+    const workspace = assignTab(emptyWorkspace, tabId(1), spaceId("home"), 4_200)
+
+    const snapshot = takeSnapshot(workspace, [{ tabId: tabId(1), url: "https://a.example/" }])
+
+    expect(snapshot.map((r) => r.lastActiveAt)).toStrictEqual([4_200])
   })
 
   it("leave out tabs that belong to no Space and tabs without a URL", () => {
@@ -134,6 +143,33 @@ describe("restoring a tab", () => {
         lastActiveAt: 500,
       }),
     )
+  })
+
+  it("keeps the time the tab was last in front before the restart, never later than now", () => {
+    const restoredAt = 10_000
+
+    const times = [4_000, 25_000].map(
+      (lastActiveAt) =>
+        restoreTab(
+          emptyWorkspace,
+          tabId(7),
+          record("https://a.example/", { lastActiveAt }),
+          restoredAt,
+        ).tabs[0]?.lastActiveAt,
+    )
+
+    expect(times).toStrictEqual([4_000, restoredAt])
+  })
+
+  it("reads a record kept without the time as one left at the time of restoring", () => {
+    const kept = Schema.decodeUnknownSync(RestoreRecord)({
+      url: "https://a.example/",
+      spaceId: "work",
+      pinned: null,
+      titleOverride: null,
+    })
+
+    expect(restoreTab(emptyWorkspace, tabId(7), kept, 500).tabs[0]?.lastActiveAt).toBe(500)
   })
 
   it("brings back the pin and tab name the snapshot recorded", () => {

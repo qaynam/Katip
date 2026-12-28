@@ -8,12 +8,15 @@ import {
   activeSpaceOf,
   bindLiveItem,
   bindPinned,
+  bringToFront,
   emptyWorkspace,
   forgetTab,
+  forgetWindow,
   isTemporary,
   moveTabToSpace,
   recordActivation,
   releaseSpace,
+  rememberFrontTabs,
   replaceTab,
   shownSpaceOf,
   spaceOf,
@@ -293,6 +296,66 @@ describe("releasing a Space", () => {
   })
 })
 
+describe("the time a tab was last in front", () => {
+  const lastActiveOf = (workspace: Workspace) =>
+    Object.fromEntries(workspace.tabs.map((tab) => [tab.tabId, tab.lastActiveAt]))
+  const twoTabs = [10, 11].reduce(
+    (workspace, id) => track(workspace, newTab(id), { now: 0 }),
+    withActiveSpace("home"),
+  )
+
+  it("is, for the tab left once another comes to the front of its window, the time it was left", () => {
+    const used = [
+      { tabId: tabId(10), now: 1_000 },
+      { tabId: tabId(11), now: 5_000 },
+    ].reduce(
+      (workspace, { tabId, now }) => recordActivation(workspace, { tabId, windowId: WINDOW, now }),
+      twoTabs,
+    )
+
+    expect(lastActiveOf(used)).toStrictEqual({ 10: 5_000, 11: 5_000 })
+  })
+
+  it("is the time it was left even when what comes to the front is a Favorite's tab, which keeps no time of its own", () => {
+    const fronted = recordActivation(twoTabs, { tabId: tabId(10), windowId: WINDOW, now: 1_000 })
+
+    const left = bringToFront(fronted, { tabId: tabId(99), windowId: WINDOW, now: 7_000 })
+
+    expect([lastActiveOf(left), left.frontTabs]).toStrictEqual([
+      { 10: 7_000, 11: 0 },
+      [{ windowId: WINDOW, tabId: tabId(99) }],
+    ])
+  })
+
+  it("isn't touched for a tab in front of another window", () => {
+    const other = windowId(2)
+    const fronted = recordActivation(twoTabs, { tabId: tabId(10), windowId: WINDOW, now: 1_000 })
+
+    const elsewhere = recordActivation(fronted, { tabId: tabId(11), windowId: other, now: 9_000 })
+
+    expect(lastActiveOf(elsewhere)).toStrictEqual({ 10: 1_000, 11: 9_000 })
+  })
+
+  it("is left alone for a tab in front at startup until another tab comes to the front", () => {
+    const atStartup = rememberFrontTabs(twoTabs, [{ windowId: WINDOW, tabId: tabId(10) }])
+    const toldAgain = rememberFrontTabs(atStartup, [{ windowId: WINDOW, tabId: tabId(11) }])
+
+    const left = recordActivation(toldAgain, { tabId: tabId(11), windowId: WINDOW, now: 4_000 })
+
+    expect(lastActiveOf(left)).toStrictEqual({ 10: 4_000, 11: 4_000 })
+  })
+
+  it("follows a tab whose ID Chrome replaced, and forgets a closed window's front tab", () => {
+    const fronted = recordActivation(twoTabs, { tabId: tabId(10), windowId: WINDOW, now: 1_000 })
+    const replaced = replaceTab(fronted, tabId(10), tabId(20))
+
+    expect([
+      lastActiveOf(recordActivation(replaced, { tabId: tabId(11), windowId: WINDOW, now: 3_000 })),
+      forgetWindow(replaced, WINDOW).frontTabs,
+    ]).toStrictEqual([{ 11: 3_000, 20: 3_000 }, []])
+  })
+})
+
 describe("the tab brought forward on switching to a Space", () => {
   const activate = (workspace: Workspace, id: number, now: number) =>
     recordActivation(workspace, { tabId: tabId(id), windowId: WINDOW, now })
@@ -302,11 +365,15 @@ describe("the tab brought forward on switching to a Space", () => {
       (workspace, id) => track(workspace, newTab(id)),
       withActiveSpace("home"),
     )
-    const used = activate(activate(activate(tracked, 12, 2_000), 10, 3_000), 11, 2_500)
+    const used = activate(
+      activate(activate(activate(tracked, 12, 1_000), 10, 2_000), 11, 3_000),
+      99,
+      4_000,
+    )
 
     const focused = tabToFocus(used, spaceId("home"), [tabId(10), tabId(11), tabId(12)])
 
-    expect(focused).toStrictEqual(Option.some(tabId(10)))
+    expect(focused).toStrictEqual(Option.some(tabId(11)))
   })
 
   it("is never a tab outside the candidates (in another window)", () => {

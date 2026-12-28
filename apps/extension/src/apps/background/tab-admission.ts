@@ -6,6 +6,7 @@ import {
   claimRestoreRecord,
   isNewTabPage,
   isTemporary,
+  rememberFrontTabs,
   restoreTab,
   spaceOf,
   trackedTab,
@@ -63,7 +64,12 @@ const claimFromRestoreQueue = Effect.fnUntraced(function* (tab: BrowserTab, url:
       : claimRestoreRecord(queue, url, context.now, exists)
   if (Option.isNone(claimed)) return false
   const [record, rest] = claimed.value
-  yield* state.workspace.update((workspace) => restoreTab(workspace, tab.id, record, context.now))
+  yield* state.workspace.update((workspace) => {
+    const restored = restoreTab(workspace, tab.id, record, context.now)
+    return tab.active
+      ? rememberFrontTabs(restored, [{ windowId: tab.windowId, tabId: tab.id }])
+      : restored
+  })
   yield* state.restoreQueue.update(() => rest)
   return true
 })
