@@ -63,10 +63,9 @@
 </section>
 
 <style>
-  /* Frosted glass, near white on a light theme and near black on a dark one, rather than in the
-     theme's colors, which the rest of the sidebar is in */
+  /* Not in the theme's colors, nor frosted or dark with the scheme: on a tinted or dark sidebar the
+     card took on the colors behind it and sank into them */
   .card {
-    --frost: rgb(250 250 252 / 0.8);
     --ink: rgb(28 28 31 / 0.92);
     --ink-muted: rgb(28 28 31 / 0.6);
     --ink-faint: rgb(28 28 31 / 0.07);
@@ -79,25 +78,14 @@
     overflow: hidden;
     border: 1px solid var(--ink-edge);
     border-radius: 20px;
-    background: var(--frost);
+    background: #fff;
     /* Close and far, so it stands off whatever it covers above, a row or the page's own colors */
     box-shadow:
       0 2px 6px rgb(0 0 0 / 0.12),
       0 12px 32px rgb(0 0 0 / 0.18);
     color: var(--ink);
     font-size: 12px;
-    -webkit-backdrop-filter: blur(20px) saturate(1.4);
-    backdrop-filter: blur(20px) saturate(1.4);
     animation: card-in 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
-  }
-
-  :global(.katip-root[data-scheme="dark"]) .card {
-    --frost: rgb(22 22 26 / 0.78);
-    --ink: rgb(255 255 255 / 0.94);
-    --ink-muted: rgb(255 255 255 / 0.64);
-    --ink-faint: rgb(255 255 255 / 0.12);
-    --ink-line: rgb(255 255 255 / 0.3);
-    --ink-edge: rgb(255 255 255 / 0.12);
   }
 
   /* The sweep turns round this panel, inside the card's still line: there, it reads as part of the
@@ -115,9 +103,7 @@
     outline-offset: 1px;
   }
 
-  /* A sweep of color turning round the panel's edge, as on Gemini's buttons. Colors of its own
-     rather than the theme's, in which the card would sink into the sidebar it sits on; a sweep
-     rather than a whole ring of them, so the edge stays a thin line on a light theme too */
+  /* Not a whole ring: one sweep going round keeps the edge a thin line */
   .edge {
     position: absolute;
     inset: 0;
@@ -140,16 +126,18 @@
     width: 140%;
     aspect-ratio: 1;
     background: conic-gradient(
-      rgb(52 168 82 / 0) 10deg,
-      rgb(52 168 82) 39deg,
-      rgb(255 211 20) 62deg,
-      rgb(255 70 65) 87deg,
-      rgb(49 134 255) 107deg,
-      rgb(49 134 255 / 0.5) 150deg,
-      rgb(49 134 255 / 0) 200deg,
-      rgb(52 168 82 / 0) 360deg
+      rgb(0 0 0 / 0) 10deg,
+      rgb(0 0 0 / 0.2) 39deg,
+      rgb(0 0 0 / 0.5) 62deg,
+      rgb(0 0 0 / 0.85) 87deg,
+      rgb(0 0 0) 107deg,
+      rgb(0 0 0 / 0.5) 150deg,
+      rgb(0 0 0 / 0) 200deg,
+      rgb(0 0 0 / 0) 360deg
     );
-    transform: translate(-50%, -50%) scaleY(0.4) rotate(var(--sweep-angle));
+    transform: translate(-50%, -50%) scaleY(0.4);
+    /* Not a registered angle turning the gradient: animating it repainted the sweep on the main
+       thread every frame, where a transform turns on the compositor */
     animation: sweep 8s cubic-bezier(0.2, 0, 0, 1) infinite;
   }
 
@@ -217,7 +205,6 @@
     opacity: 1;
   }
 
-  /* Only an outline, so the glass shows through it too */
   .action {
     grid-column: 1 / -1;
     display: flex;
@@ -237,16 +224,13 @@
     background: var(--ink-faint);
   }
 
-  @property --sweep-angle {
-    syntax: "<angle>";
-    inherits: false;
-    initial-value: 0deg;
-  }
-
   /* Two turns, fast then slowing, and again: ending where it started, it goes on without a jump */
   @keyframes sweep {
+    from {
+      transform: translate(-50%, -50%) scaleY(0.4) rotate(0deg);
+    }
     to {
-      --sweep-angle: 720deg;
+      transform: translate(-50%, -50%) scaleY(0.4) rotate(720deg);
     }
   }
 
