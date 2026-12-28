@@ -5,3 +5,8 @@
 
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Not cached for a shorter while: a photo is never changed in place, only added under a new name
+/wallpapers/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=31536000, immutable

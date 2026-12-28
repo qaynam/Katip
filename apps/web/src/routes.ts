@@ -8,6 +8,7 @@ export const PATHS = {
   arc: "/#arc",
   whatsNew: "/whats-new/",
   privacy: "/privacy/",
+  credits: "/credits/",
 } as const
 
 /** The path of the privacy policy in each language PRIVACY.md is written in. */

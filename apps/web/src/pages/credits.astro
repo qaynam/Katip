@@ -1,0 +1,125 @@
+---
+import Page from "../layouts/Page.astro"
+import { PATHS } from "../routes.ts"
+import { WALLPAPERS } from "../wallpapers.ts"
+---
+
+<Page
+  title="Photo Credits – Katip"
+  description="Who took the photos Katip offers as backgrounds for screenshots, and the licenses they're offered under."
+  path={PATHS.credits}
+>
+  <div class="credits container">
+    <header>
+      <h1>Photo credits</h1>
+      <p class="lead">
+        The photos Katip offers as backgrounds for your screenshots. Katip loads them from this site
+        when you open the Image tab of a screenshot’s background.
+      </p>
+    </header>
+
+    <ul class="photos">
+      {WALLPAPERS.map((wallpaper) => (
+        <li>
+          <img
+            src={`/wallpapers/${wallpaper.file}-small.webp`}
+            width="640"
+            height="427"
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="about">
+            <h2>{wallpaper.title}</h2>
+            <p class="author">
+              {wallpaper.author}
+              {wallpaper.note !== undefined && <span> · {wallpaper.note}</span>}
+            </p>
+            <p class="links">
+              <a href={wallpaper.source} aria-label={`Source of ${wallpaper.title}`}>
+                Source
+              </a>
+              <a href={wallpaper.license.url}>{wallpaper.license.name}</a>
+            </p>
+          </div>
+        </li>
+      ))}
+    </ul>
+
+    <p class="fine-print">
+      NASA’s photos are used under NASA’s guidelines for its images, which don’t make NASA an
+      endorser of Katip.
+    </p>
+  </div>
+</Page>
+
+<style>
+  .credits {
+    max-width: 56rem;
+    padding-top: clamp(3rem, 1.5rem + 5vw, 6rem);
+  }
+
+  h1 {
+    font-size: clamp(2.5rem, 1.75rem + 3vw, 3.75rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  header .lead {
+    margin-top: 1.25rem;
+  }
+
+  .photos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 2rem 1.5rem;
+    margin-top: clamp(3rem, 2rem + 3vw, 4.5rem);
+    padding: 0;
+    list-style: none;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    border-radius: 0.75rem;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  .about {
+    margin-top: 0.875rem;
+  }
+
+  h2 {
+    color: var(--ink);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .author {
+    margin-top: 0.25rem;
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+  }
+
+  .author span {
+    color: var(--ink-faint);
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .fine-print {
+    max-width: var(--text-width);
+    margin-top: clamp(3rem, 2rem + 3vw, 4.5rem);
+    color: var(--ink-faint);
+    font-size: 0.875rem;
+  }
+</style>
