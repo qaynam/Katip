@@ -12,73 +12,69 @@ Katip のアップデート内容をバージョンごとにまとめていま�
 
 ## English
 
-The Command Palette now takes screenshots that are kept and edited on the new Media page, runs most of the tab and Space commands from the sidebar's menus and many of the browser's, and lets you choose what opens on the right of a split view.
+The Command Palette now takes screenshots, kept and edited on the new Media page, runs most of the tab and Space commands from the sidebar's menus and many of the browser's, and lets you choose what opens on the right of a split view.
 
 ### 🚀 New
 
 #### Screenshots from the Command Palette
 
-Take Screenshot captures what's on the screen, copies it to the clipboard and shows a small version of it at the top of the page with a button to edit it on the new Media page, and Take Full-Page Screenshot scrolls down the whole page and saves all of it at once. In the Command Palette settings, copying to the clipboard and keeping the page's text can be turned off, and each screenshot can be set to open for editing right away. When opened from the sidebar rather than with its keyboard shortcut, the Command Palette takes screenshots only once Picture Every Page has been chosen in the tab switcher.
+**Take Screenshot** is new in the Command Palette.
 
-![Taking a screenshot of a page from the Command Palette](https://i.gyazo.com/141304728e754274269a7c56a9b05bdf.gif)
+- It captures what's on the screen and copies it to the clipboard.
+- The screenshot can be edited right away on the new Media page.
+- **Take Full-Page Screenshot** scrolls down the page by itself as it captures, then saves the whole page.
+- Under **Command Palette** in the settings, you can choose whether screenshots are copied to the clipboard and whether the editor opens after each one.
+
+![Taking a screenshot of a page from the Command Palette](https://i.gyazo.com/b37f49909fd72f9ad0081ae01bde7a1b.gif)
 
 ![The screenshot settings under Command Palette in Katip's settings](https://i.gyazo.com/3a3c852eefc467720bff60b7ceb222a8.png)
 
-#### Keeping and editing screenshots on the Media page
+#### The new Media page
 
-Screenshots stay on the Media page until they're deleted, shown as large images in a grid with each site's icon and domain. The search field finds them by the text, the selected text and the links that were on the screen, forgiving a typo or two in longer words. A screenshot chosen in the grid can be placed on a gradient, a color, a photo or a picture of your own, put in a frame that looks like a Mac app or Safari, and given padding, rounded corners and a shadow before you copy or download it. The Media button at the bottom of the sidebar opens the page and shows how many screenshots haven't been seen yet.
+- Screenshots you take are saved straight to the Media page.
+- They're kept in your browser and never saved anywhere else.
+- From the Media page you can edit a screenshot or look at its details.
+- Each screenshot carries details of the page it was taken of, so the Media page's search finds screenshots, and what's in them, by keyword.
 
 ![Screenshots on the Media page, with the search field](https://i.gyazo.com/fe44da044d1950631fd75449b3678861.png)
 
-![Editing a screenshot on the Media page, then copying and downloading it](https://i.gyazo.com/f1be91dd629e84b8d255122ba2e4465a.gif)
+#### Editing screenshots
 
-#### Photos for screenshot backgrounds
+- A screenshot can be edited by laying it on a gradient, a color, a photo or a picture you upload.
+- Use it in a social media post or as an image for your brand.
 
-The Image tab for a screenshot's background offers ten photos of mountains, forests, clouds seen from orbit and abstract shapes, next to the pictures you upload. They're loaded from Katip's website only when the tab is opened, and each one is kept in the browser after it's first loaded.
+![Editing a screenshot on the Media page, then copying and downloading it](https://i.gyazo.com/d5a3818d9adf109b5531c17fa5ddbb05.gif)
 
 ![A screenshot laid on one of the photos, in a frame like a Mac app](https://i.gyazo.com/4f49ec79f3deedaef01855238bcfe97f.png)
 
-#### A link back to where a screenshot was taken
+#### Most of the browser's commands in the Command Palette
 
-Open Where It Was Taken, at the top of the Media page, opens the page scrolled to where you were reading when the screenshot was taken. If the text there is no longer on the page, the page opens at the top.
-
-![Open Where It Was Taken above a screenshot on the Media page](https://i.gyazo.com/bb25bbe6b46f0c276471b6b3a40d17f4.png)
-
-#### The sidebar's tab and Space commands in the Command Palette
-
-Adding a tab to Favorites, renaming or archiving it, closing the other tabs or those below it, going back to a pinned tab's URL or replacing it, and creating, renaming or editing the theme of a Space could only be done from the sidebar's menus. They are now also commands in the Command Palette, which asks for a name in its own field when one is needed.
+- Only some things could be done from the Command Palette before. Now most of what you do in the browser can be.
+- Adding a tab to Favorites, renaming or archiving a tab, closing the other tabs or those below, going back to a pinned tab's URL or replacing it, creating or renaming a Space or editing its theme, and more.
 
 ![Tab and Space commands in the Command Palette](https://i.gyazo.com/599f3f2a6f463439ff9e8889a8b9957e.png)
 
-#### Reloading, zooming and other browser commands in the Command Palette
-
-The Command Palette now also reloads the tab, with or without the cache, zooms the page in and out a step at a time as the browser's own buttons do, moves the tab to a new window, shows the page's source, and unloads the window's other tabs from memory.
-
 ![Zoom In, Zoom Out and Reset Zoom in the Command Palette](https://i.gyazo.com/a74c4add0184dafed847e948a0887864.png)
-
-#### Swapping the sides of a split view from the Command Palette
-
-Reverse Split Tabs, which swaps the two tabs of a split view, was only in the sidebar's menu for the split view. It is now also in the Command Palette while a split view is shown.
-
-![Reverse Split Tabs in the Command Palette over a split view](https://i.gyazo.com/7cafda97f555edc9f985cbc9dd53d6e9.png)
 
 ### ✨ Improved
 
 #### Choosing what opens on the right of a split view in the Command Palette
 
-Split with New Tab opened a new tab page on the right, which put the focus in the browser's address bar, so the page to open had to be typed there. The command is now Open in Split View: the Command Palette stays open, and the address, web search, open tab, bookmark or page from the history you choose in it opens on the right of the current tab.
+- Split with New Tab opened a new tab page on the right, which put the focus in the browser's address bar, so the page to open had to be typed there.
+- The command is now Open in Split View: the Command Palette stays open, and the address, web search, open tab, bookmark or page from the history you choose in it opens on the right of the current tab.
 
 ![Choosing the page to open on the right with Open in Split View](https://i.gyazo.com/2437cc379df55aa893876900dee0a520.png)
 
 #### Wider matching of commands in the Command Palette
 
-Commands were found only by the words in their names, so typing "unsplit" found nothing to separate a split view. The commands for split views, screenshots, zooming and more are now also found by the words people often use for them, such as "unsplit", "swap", "split screen" and "screen capture".
+- Commands were found only by the words in their names, so typing "unsplit" found nothing to separate a split view.
+- The commands for split views, screenshots, zooming and more are now also found by the words people often use for them, such as "unsplit", "swap", "split screen" and "screen capture".
 
 ![Take Screenshot found by typing screen capture in the Command Palette](https://i.gyazo.com/bf2cca773b3744a3bd6ed3f63599a797.png)
 
 #### Guidance for allowing file access in the Command Palette
 
-Until "Allow access to file URLs", which is off at first, was turned on for Katip in the extension settings, choosing a file in the Command Palette only showed "Couldn't open it". Typing a file's path or URL in it now shows a suggestion that opens Katip's page in the extension settings, where that setting can be turned on, and choosing a file from the bookmarks or history shows that this access is needed.
+- Until "Allow access to file URLs", which is off at first, was turned on for Katip in the extension settings, choosing a file in the Command Palette only showed "Couldn't open it". Typing a file's path or URL in it now shows a suggestion that opens Katip's page in the extension settings, where that setting can be turned on, and choosing a file from the bookmarks or history shows that this access is needed.
 
 ### 🐛 Fixed
 
@@ -103,7 +99,7 @@ Restarting the browser or updating Katip started every tab's unused time over, s
 - **ページ全体のスクリーンショットを撮る** はページを下まで自動でスクロールしながら撮影します、そして、そのまま保存します。
 - 設定画面の**コマンドパレット**から、クリップボードの自動書き込みや、撮影した後に編集画面を自動で開く設定を変更することができます。
 
-![コマンドパレットからページのスクリーンショットを撮るところ](https://i.gyazo.com/141304728e754274269a7c56a9b05bdf.gif)
+![コマンドパレットからページのスクリーンショットを撮るところ](https://i.gyazo.com/b37f49909fd72f9ad0081ae01bde7a1b.gif)
 
 ![設定の「コマンドパレット」にあるスクリーンショットの設定](https://i.gyazo.com/3a3c852eefc467720bff60b7ceb222a8.png)
 
@@ -121,7 +117,7 @@ Restarting the browser or updating Katip started every tab's unused time over, s
 - 撮影したスクリーンショット画像を編集することができます、背景をグラデーションや色、写真や自分のアップロードした画像に変更することができます。
 - ソーシャルメディアの投稿やブランディング画像に使ってください。
 
-![メディア画面でスクリーンショットを編集して、コピーとダウンロードをするところ](https://i.gyazo.com/f1be91dd629e84b8d255122ba2e4465a.gif)
+![メディア画面でスクリーンショットを編集して、コピーとダウンロードをするところ](https://i.gyazo.com/d5a3818d9adf109b5531c17fa5ddbb05.gif)
 
 ![背景に写真を敷き、Mac のアプリのような枠を付けたスクリーンショット](https://i.gyazo.com/4f49ec79f3deedaef01855238bcfe97f.png)
 
