@@ -2,6 +2,7 @@
 import ArrowRight from "@phosphor-icons/core/assets/regular/arrow-right.svg"
 import ArrowSquareIn from "@phosphor-icons/core/assets/regular/arrow-square-in.svg"
 import Broom from "@phosphor-icons/core/assets/regular/broom.svg"
+import Camera from "@phosphor-icons/core/assets/regular/camera.svg"
 import Code from "@phosphor-icons/core/assets/regular/code.svg"
 import Columns from "@phosphor-icons/core/assets/regular/columns.svg"
 import Command from "@phosphor-icons/core/assets/regular/command.svg"
@@ -38,6 +39,30 @@ const heroFacts = [
   {
     title: "Swipe between Spaces",
     text: "Swipe across the sidebar to the next Space, or past the last one to start a new one.",
+  },
+]
+
+const SCREENSHOTS_DEMO = {
+  video: "https://i.gyazo.com/43d26853178f8a7033d25899332516fe.mp4",
+  poster: "https://i.gyazo.com/2a54bad67917fdc731fcfd6a730b8cc0.jpg",
+}
+
+const screenshotPoints = [
+  {
+    title: "From the Command Palette",
+    text: "Take Screenshot copies what’s on the screen, and Take Full-Page Screenshot scrolls down to keep all of the page.",
+  },
+  {
+    title: "Found by the words on it",
+    text: "The Media page finds a screenshot by the text, the selected words and the links that were on the screen.",
+  },
+  {
+    title: "Backgrounds and frames",
+    text: "Lay it on a gradient, a color, a photo or your own picture, in a frame like a Mac app or Safari.",
+  },
+  {
+    title: "Never uploaded",
+    text: "Screenshots stay in your browser until you delete them. Copy or download one when it’s ready.",
   },
 ]
 
@@ -184,6 +209,36 @@ const ARC_FILE_HINT =
         </Showcase>
       </div>
     </div>
+    <section id="screenshots" class="band rose" aria-labelledby="screenshots-title">
+      <div class="container intro">
+        <p class="eyebrow">
+          <Camera width={18} height={18} aria-hidden="true" />
+          Screenshots
+        </p>
+        <h2 id="screenshots-title" class="section-title">
+          Screenshots, kept and edited in your browser
+        </h2>
+        <p class="lead">
+          Take one from the Command Palette, find it again by what was on the screen, and lay it on
+          a background before you share it.
+        </p>
+      </div>
+      <div class="wide demo">
+        <Recording
+          src={SCREENSHOTS_DEMO.video}
+          poster={SCREENSHOTS_DEMO.poster}
+          alt="Taking a screenshot of Katip’s website from the Command Palette, then opening it on the Media page, laying it on a photo in a frame like a Mac app, and copying and downloading it."
+        />
+      </div>
+      <ul class="container facts points">
+        {screenshotPoints.map(({ title, text }) => (
+          <li>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
     <div class="band sand">
       <div class="wide">
         <Showcase
@@ -480,6 +535,7 @@ const ARC_FILE_HINT =
   }
 
   .facts h2,
+  .facts h3,
   .more h3 {
     font-size: 1rem;
     font-weight: 600;
@@ -694,8 +750,49 @@ const ARC_FILE_HINT =
     color: #9dbdff;
   }
 
+  .band.rose {
+    background: #fcf1f3;
+  }
+
   #live :global(.mat) {
     min-height: 26rem;
+  }
+
+  /* Screenshots */
+
+  .intro {
+    text-align: center;
+  }
+
+  .intro .lead {
+    margin: 1.25rem auto 0;
+  }
+
+  /* Not in a Mat: the recording has its backdrop drawn in, round the window */
+  .demo {
+    margin-top: clamp(2.5rem, 2rem + 2vw, 3.5rem);
+    overflow: hidden;
+    border-radius: 1.25rem;
+    box-shadow:
+      0 0 0 1px rgb(17 24 39 / 0.06),
+      0 24px 48px -16px rgb(17 24 39 / 0.22);
+  }
+
+  .demo :global(video) {
+    display: block;
+    aspect-ratio: 16 / 10;
+  }
+
+  @media (min-width: 40rem) {
+    .facts.points {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .facts.points {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
 
   /* Also in the sidebar */

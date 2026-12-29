@@ -2,17 +2,21 @@
 import { recordingOf } from "../screenshots.ts"
 import type { Clip } from "../shots.ts"
 
-interface Props {
-  /** The screen recording to play, shown in place of what's inside once there is one. */
-  readonly clip: Clip
+type Props = {
   readonly alt: string
   readonly poster?: string | undefined
   /** For the first screen: loaded right away. */
   readonly priority?: boolean
-}
+} & (
+  | {
+      /** The screen recording to play, shown in place of what's inside once there is one. */
+      readonly clip: Clip
+    }
+  | { readonly src: string }
+)
 
-const { clip, alt, poster, priority = false } = Astro.props
-const recording = recordingOf(clip)
+const { alt, poster, priority = false } = Astro.props
+const recording = "src" in Astro.props ? Astro.props.src : recordingOf(Astro.props.clip)
 ---
 
 {recording === undefined ? (
