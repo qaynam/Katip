@@ -8,8 +8,14 @@ export const PREVIEW_WIDTH = 480
 // Each capture is one of up to about a hundred kept at once, so it is kept small
 const PREVIEW_QUALITY = 0.7
 
-// Chrome refuses a third capture within a second, so each waits until this long after the last
-const CAPTURE_SPACING_MS = 500
+// Not 500 ms, half of the second in which Chrome takes two: it counts each capture as it reaches
+// it, and of captures sent 500 ms apart it still refused some
+const CAPTURE_SPACING_MS = 600
+
+const QUOTA_WINDOW_MS = 1_000
+
+const isOverQuota = (error: BrowserApiError) =>
+  String(error.cause).includes("MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND")
 
 const base64Of = (bytes: Uint8Array): string => {
   // In slices: spreading a whole image into one call passes more arguments than a call takes
@@ -61,8 +67,8 @@ export class TabCapture extends Context.Service<
      *
      * @remarks
      * Fails unless the extension may read that page: it needs access to every site
-     * (`<all_urls>`), or the temporary `activeTab` grant for that tab. Captures follow one
-     * another half a second apart at least, the most Chrome allows.
+     * (`<all_urls>`), or the temporary `activeTab` grant for that tab. Captures wait their turn,
+     * a little over half a second apart, as Chrome takes two a second.
      */
     captureVisible(windowId: WindowId): Effect.Effect<string, BrowserApiError>
     captureScreenshot(windowId: WindowId): Effect.Effect<string, BrowserApiError>
@@ -76,19 +82,27 @@ export class TabCapture extends Context.Service<
       const lastCapturedAt = yield* Ref.make(Number.NEGATIVE_INFINITY)
 
       // Only the capture itself takes a turn: shrinking it doesn't count against Chrome's limit
-      const takeTurn = <A, E>(capture: Effect.Effect<A, E>) =>
-        Semaphore.withPermits(
+      const takeTurn = <A>(capture: Effect.Effect<A, BrowserApiError>) => {
+        const spaced = Effect.gen(function* () {
+          const wait = (yield* Ref.get(lastCapturedAt)) + CAPTURE_SPACING_MS
+          const now = yield* Clock.currentTimeMillis
+          if (wait > now) yield* Effect.sleep(wait - now)
+          yield* Ref.set(lastCapturedAt, yield* Clock.currentTimeMillis)
+          return yield* capture
+        })
+        // Not given up on when Chrome refuses it for its limit: one more try once that second has
+        // gone by takes it, where giving up would lose a whole page of captures
+        return Semaphore.withPermits(
           turn,
           1,
         )(
-          Effect.gen(function* () {
-            const wait = (yield* Ref.get(lastCapturedAt)) + CAPTURE_SPACING_MS
-            const now = yield* Clock.currentTimeMillis
-            if (wait > now) yield* Effect.sleep(wait - now)
-            yield* Ref.set(lastCapturedAt, yield* Clock.currentTimeMillis)
-            return yield* capture
-          }),
+          spaced.pipe(
+            Effect.catchIf(isOverQuota, () =>
+              Effect.sleep(QUOTA_WINDOW_MS).pipe(Effect.andThen(spaced)),
+            ),
+          ),
         )
+      }
 
       const capturePng = (windowId: WindowId) =>
         takeTurn(
