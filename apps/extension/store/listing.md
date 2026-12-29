@@ -25,7 +25,7 @@ The text to paste into the Chrome Web Store Developer Dashboard, field by field,
 
 **Summary** (132 characters at most)
 
-> Vertical tabs in the side panel. Organize tabs into Spaces with pinned tabs, folders, split view and a Command Palette.
+> Vertical tabs in the side panel. Organize tabs into Spaces with pins, folders, split view, a Command Palette and screenshots.
 
 **Description**
 
@@ -41,7 +41,10 @@ The text to paste into the Chrome Web Store Developer Dashboard, field by field,
 > Drop one tab onto another to view them side by side, and pin the pair to open it again later (Chrome 155 or later).
 >
 > COMMAND PALETTE
-> One search box for open tabs, pins, Spaces, history and the web, forgiving typos. It also runs commands: copy the URL, copy a Markdown link, pin a tab, move it to another Space and more. Press Tab on an empty box to search commands only, or choose Search History to search your browsing history alone.
+> One search box for open tabs, pins, Spaces, history and the web, forgiving typos. It also runs most of what the sidebar and the browser do: copy the URL or a Markdown link, pin a tab, move it to another Space, rename or archive it, create a Space, zoom the page and more. Press Tab on an empty box to search commands only, or choose Search History to search your browsing history alone.
+>
+> SCREENSHOTS
+> Take a screenshot of what's on the screen, or of the whole page, from the Command Palette. Screenshots are kept on the Media page, where the search finds them by keyword, and can be laid on a gradient, a color, a photo or a picture of your own before you copy or download them.
 >
 > LIVE FOLDERS
 > A folder that keeps up with the mail Gmail marks important, your Primary tab, inbox or a label, or with your GitHub review requests, pull requests, issues, mentions and notifications, using the accounts you're already signed in to. Items open right in the folder, and Katip can tell you with a notification when important mail or a new GitHub item arrives.
@@ -58,7 +61,7 @@ The text to paste into the Chrome Web Store Developer Dashboard, field by field,
 > Import your Arc Spaces, colors, pinned tabs, folders, split views and Favorites from Arc's sidebar file in a minute. Nothing you already have is changed.
 >
 > PRIVATE BY DESIGN
-> Katip has no server and collects nothing. Your data stays in your browser. Live folders talk to Gmail and GitHub directly from your browser, and only after you allow it.
+> Katip collects nothing, and your data stays in your browser, screenshots included. Live folders talk to Gmail and GitHub directly from your browser, and only after you allow it. The photos offered as screenshot backgrounds are loaded from Katip's website, which Katip sends no data.
 >
 > Katip is open source: https://github.com/qaynam/Katip
 
@@ -66,7 +69,7 @@ The text to paste into the Chrome Web Store Developer Dashboard, field by field,
 
 **Summary**
 
-> サイドパネルに縦にタブを並べ、Space ごとに整理します。ピン留め、フォルダ、分割ビュー、コマンドパレットに対応。
+> サイドパネルに縦にタブを並べ、Space ごとに整理します。ピン留め、フォルダ、分割ビュー、コマンドパレット、スクリーンショットに対応。
 
 **Description**
 
@@ -82,7 +85,10 @@ The text to paste into the Chrome Web Store Developer Dashboard, field by field,
 > タブを別のタブに重ねると、2 つのページを並べて表示できます。その組み合わせをピン留めして、あとで開き直せます（Chrome 155 以降）。
 >
 > コマンドパレット
-> 開いているタブ、ピン、Space、履歴、Web をひとつの検索窓で探せます。多少の打ち間違いがあっても見つかります。URL のコピー、Markdown のリンクとしてコピー、ピン留め、別の Space への移動などのコマンドも実行できます。空欄で Tab を押すとコマンドだけを、「履歴を検索」を選ぶと閲覧履歴だけを探せます。
+> 開いているタブ、ピン、Space、履歴、Web をひとつの検索窓で探せます。多少の打ち間違いがあっても見つかります。URL や Markdown のリンクのコピー、ピン留め、別の Space への移動、タブの名前の変更やアーカイブ、Space の作成、ページの拡大・縮小など、サイドバーやブラウザの操作のほとんどもここから実行できます。空欄で Tab を押すとコマンドだけを、「履歴を検索」を選ぶと閲覧履歴だけを探せます。
+>
+> スクリーンショット
+> コマンドパレットから、画面に見えている範囲やページ全体のスクリーンショットを撮れます。撮ったものはメディア画面に残り、キーワードで探せます。グラデーション、色、写真、アップロードした画像を背景に敷いてから、コピーやダウンロードができます。
 >
 > ライブフォルダ
 > Gmail の重要なメール・メインタブ・受信トレイ・ラベルや、GitHub のレビュー依頼・プルリクエスト・Issue・メンション・通知を、常に最新の状態で一覧にするフォルダです。ログイン済みのアカウントをそのまま使います。項目はフォルダの中でそのまま開けて、重要なメールや GitHub の新しい項目が届いたときは通知でも知らせます。
@@ -99,7 +105,7 @@ The text to paste into the Chrome Web Store Developer Dashboard, field by field,
 > Arc の Space、色、ピン、フォルダ、分割ビュー、Favorites を、Arc のサイドバーのファイルからすぐに読み込めます。今あるものは変更しません。
 >
 > プライバシー
-> Katip はサーバーを持たず、データを集めません。データはブラウザの中にとどまります。ライブフォルダは、許可したときにだけ、ブラウザから Gmail や GitHub に直接つなぎます。
+> Katip はデータを集めません。スクリーンショットも含め、データはブラウザの中にとどまります。ライブフォルダは、許可したときにだけ、ブラウザから Gmail や GitHub に直接つなぎます。スクリーンショットの背景に使える写真は Katip のサイトから読み込みますが、Katip からデータは送りません。
 >
 > Katip はオープンソースです: https://github.com/qaynam/Katip
 
@@ -107,30 +113,32 @@ The text to paste into the Chrome Web Store Developer Dashboard, field by field,
 
 **Single purpose**
 
-> Katip organizes the user's browser tabs in the side panel: it groups tabs into Spaces and keeps pinned tabs, folders and split views for each Space, with a search box (the Command Palette) to find and act on tabs.
+> Katip organizes the user's browser tabs in the side panel: it groups tabs into Spaces and keeps pinned tabs, folders and split views for each Space, with a search box (the Command Palette) to find and act on tabs, including taking a screenshot of a tab's page and keeping it in the extension.
 
 **Permission justifications**
 
-| Permission                                                                     | Justification                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tabs`                                                                         | Reads tab titles and URLs to show the tabs in the sidebar and assign them to Spaces, and opens, moves, activates and closes tabs when the user asks.                                                                                      |
-| `tabGroups`                                                                    | Mirrors each Space as a tab group when the user turns on tab group sync, and keeps split views inside the right group.                                                                                                                    |
-| `sidePanel`                                                                    | The extension's main interface is shown in the side panel.                                                                                                                                                                                |
-| `storage`                                                                      | Saves Spaces, settings, the archive of closed tabs and live folder settings on the user's device.                                                                                                                                         |
-| `bookmarks`                                                                    | Pinned tabs and folders are stored as bookmarks so they persist across restarts and devices.                                                                                                                                              |
-| `alarms`                                                                       | Schedules the automatic archiving of idle tabs and the periodic refresh of live folders.                                                                                                                                                  |
-| `favicon`                                                                      | Shows each tab's and pin's site icon from the browser's favicon cache.                                                                                                                                                                    |
-| `offscreen`                                                                    | A service worker can't write to the clipboard, so copying a URL from a keyboard shortcut uses an offscreen document with the CLIPBOARD reason.                                                                                            |
-| `clipboardWrite`                                                               | Copies the current tab's URL or a Markdown link when the user runs that command.                                                                                                                                                          |
-| `search`                                                                       | The Command Palette's "search the web" hands the query to the browser's default search engine.                                                                                                                                            |
-| `scripting`                                                                    | Shows a brief "Copied" notice at the top right of the page the user copied from with a keyboard shortcut, and points the audio and video of a site the user chose a speaker for at that speaker.                                          |
-| `activeTab`                                                                    | Limits that notice to the tab the user's keyboard shortcut ran on, without asking for access to every site.                                                                                                                               |
-| `history` (optional)                                                           | Searches the browsing history locally in the Command Palette, only after the user turns on history search in the settings. History never leaves the device.                                                                               |
-| `notifications` (optional)                                                     | Shows a system notification when important mail arrives in a Gmail live folder or a new item in a GitHub live folder, only after the user turns on these notifications in the settings.                                                   |
-| `downloads`, `downloads.open` (optional)                                       | Lists the recent downloads in the sidebar, and opens or shows a finished file in its folder on click, only after the user allows it from the Downloads button. Read and shown locally.                                                    |
-| Host permission `https://mail.google.com/*` (optional)                         | Reads the Gmail feed of unread mail (the inbox, a label, or the mail Gmail marks important) for a Gmail live folder the user creates, with the signed-in session.                                                                         |
-| Host permissions `https://github.com/*`, `https://api.github.com/*` (optional) | Reads GitHub search results and notifications from github.com with the signed-in session, or search results from api.github.com with a token the user enters, for a GitHub live folder.                                                   |
-| Host permissions `https://*/*`, `http://*/*` (optional)                        | Asked for one site at a time, only when the user chooses a speaker for that site from a tab's Sound menu. A small packaged script then points the site's audio and video at that speaker. It reads nothing of the page and sends nothing. |
+| Permission                                                                     | Justification                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tabs`                                                                         | Reads tab titles and URLs to show the tabs in the sidebar and assign them to Spaces, and opens, moves, activates and closes tabs when the user asks.                                                                                                                                             |
+| `tabGroups`                                                                    | Mirrors each Space as a tab group when the user turns on tab group sync, and keeps split views inside the right group.                                                                                                                                                                           |
+| `sidePanel`                                                                    | The extension's main interface is shown in the side panel.                                                                                                                                                                                                                                       |
+| `storage`                                                                      | Saves Spaces, settings, the archive of closed tabs and live folder settings on the user's device.                                                                                                                                                                                                |
+| `bookmarks`                                                                    | Pinned tabs and folders are stored as bookmarks so they persist across restarts and devices.                                                                                                                                                                                                     |
+| `alarms`                                                                       | Schedules the automatic archiving of idle tabs and the periodic refresh of live folders.                                                                                                                                                                                                         |
+| `favicon`                                                                      | Shows each tab's and pin's site icon from the browser's favicon cache.                                                                                                                                                                                                                           |
+| `offscreen`                                                                    | A service worker can't write to the clipboard, so copying a URL from a keyboard shortcut uses an offscreen document with the CLIPBOARD reason.                                                                                                                                                   |
+| `clipboardWrite`                                                               | Copies the current tab's URL or a Markdown link when the user runs that command, and the screenshot the user takes or edits.                                                                                                                                                                     |
+| `search`                                                                       | The Command Palette's "search the web" hands the query to the browser's default search engine.                                                                                                                                                                                                   |
+| `scripting`                                                                    | Shows a brief "Copied" notice at the top right of the page the user copied from with a keyboard shortcut or took a screenshot of, scrolls the page for a full-page screenshot and saves it from the page, and points the audio and video of a site the user chose a speaker for at that speaker. |
+| `activeTab`                                                                    | Limits that notice, and a screenshot taken from the Command Palette opened with its keyboard shortcut, to the tab the shortcut ran on, without asking for access to every site.                                                                                                                  |
+| `unlimitedStorage`                                                             | Keeps the screenshots the user takes, with their edits and the images uploaded as their backgrounds, in the extension's IndexedDB on the device, until the user deletes them.                                                                                                                    |
+| `history` (optional)                                                           | Searches the browsing history locally in the Command Palette, only after the user turns on history search in the settings. History never leaves the device.                                                                                                                                      |
+| `notifications` (optional)                                                     | Shows a system notification when important mail arrives in a Gmail live folder or a new item in a GitHub live folder, only after the user turns on these notifications in the settings.                                                                                                          |
+| `downloads`, `downloads.open` (optional)                                       | Lists the recent downloads in the sidebar, and opens or shows a finished file in its folder on click, only after the user allows it from the Downloads button. Read and shown locally.                                                                                                           |
+| Host permission `https://mail.google.com/*` (optional)                         | Reads the Gmail feed of unread mail (the inbox, a label, or the mail Gmail marks important) for a Gmail live folder the user creates, with the signed-in session.                                                                                                                                |
+| Host permissions `https://github.com/*`, `https://api.github.com/*` (optional) | Reads GitHub search results and notifications from github.com with the signed-in session, or search results from api.github.com with a token the user enters, for a GitHub live folder.                                                                                                          |
+| Host permissions `https://*/*`, `http://*/*` (optional)                        | Asked for one site at a time, only when the user chooses a speaker for that site from a tab's Sound menu. A small packaged script then points the site's audio and video at that speaker. It reads nothing of the page and sends nothing.                                                        |
+| Host permission `<all_urls>` (optional)                                        | Asked for only when the user chooses Picture Every Page: the tab switcher then shows each tab as a picture of its page, and the Command Palette opened from the sidebar can take screenshots. Chrome captures a page only with this permission. Pictures and screenshots stay on the device.     |
 
 **Are you using remote code?** No. All code is included in the package.
 
