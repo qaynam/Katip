@@ -107,6 +107,30 @@ Body.
     expect(releaseCountsOf(notes, "1.2.0")).toStrictEqual({ new: 0, improved: 2, fixed: 0 })
   })
 
+  it("counts a change under a heading once, not each item of the list under it", () => {
+    const listed = `## 1.5.0 — 2026-12-29
+
+## English
+
+Screenshots.
+
+### 🚀 New
+
+#### Screenshots
+
+Take one.
+
+- From the Command Palette.
+- Of the whole page.
+
+### ✨ Improved
+
+- **Faster** — Body.
+`
+
+    expect(releaseCountsOf(listed, "1.5.0")).toStrictEqual({ new: 1, improved: 1, fixed: 0 })
+  })
+
   it("is nothing for a version the changelog has no notes for", () => {
     expect(releaseCountsOf(notes, "1.4.0")).toBeNull()
   })

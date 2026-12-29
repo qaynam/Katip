@@ -58,13 +58,15 @@ describe("releasesIn", () => {
         {
           kind: "improved",
           changes: [
-            { name: "Faster", paragraphs: ["It is faster."], images: [] },
-            { name: "Smaller", paragraphs: ["It is smaller."], images: [] },
+            { name: "Faster", paragraphs: ["It is faster."], points: [], images: [] },
+            { name: "Smaller", paragraphs: ["It is smaller."], points: [], images: [] },
           ],
         },
         {
           kind: "fixed",
-          changes: [{ name: "Crash", paragraphs: ["It no longer crashes."], images: [] }],
+          changes: [
+            { name: "Crash", paragraphs: ["It no longer crashes."], points: [], images: [] },
+          ],
         },
       ],
     })
@@ -86,9 +88,10 @@ describe("releasesIn", () => {
           {
             name: "Faster",
             paragraphs: ["It is faster than it was.", "Twice as <strong>fast</strong>."],
+            points: [],
             images: [],
           },
-          { name: "Smaller", paragraphs: ["It is smaller."], images: [] },
+          { name: "Smaller", paragraphs: ["It is smaller."], points: [], images: [] },
         ],
       },
     ])
@@ -106,6 +109,7 @@ describe("releasesIn", () => {
       {
         name: "Cards",
         paragraphs: ["They are one."],
+        points: [],
         images: [{ src: "https://i.gyazo.com/abc.png", alt: "Before and after" }],
       },
     ])
@@ -145,15 +149,36 @@ describe("releasesIn", () => {
     ).toThrow(/nothing under "Empty" in 1\.6\.0/)
   })
 
-  it("refuses a list under a change's heading, which the site would show as plain text", () => {
+  it("reads the list under a change's heading, after its paragraphs and before its images", () => {
+    const [release] = releasesIn(
+      notes(
+        "## 1.7.0 — 2026-11-06\n\n## English\n\nSummary.\n\n### 🚀 New\n\n" +
+          "#### Lists\n\nIt has:\n\n- an item\n- **another** — and `more`\n\n" +
+          "![The items](https://i.gyazo.com/abc.png)\n\n" +
+          "#### Points\n\n- only a list\n",
+      ),
+    )
+
+    expect(release?.groups[0]?.changes).toEqual([
+      {
+        name: "Lists",
+        paragraphs: ["It has:"],
+        points: ["an item", "<strong>another</strong> — and <code>more</code>"],
+        images: [{ src: "https://i.gyazo.com/abc.png", alt: "The items" }],
+      },
+      { name: "Points", paragraphs: [], points: ["only a list"], images: [] },
+    ])
+  })
+
+  it("refuses a paragraph after a change's list, which the site shows after the paragraphs", () => {
     expect(() =>
       releasesIn(
         notes(
           "## 1.7.0 — 2026-11-06\n\n## English\n\nSummary.\n\n### 🚀 New\n\n" +
-            "#### Lists\n\nIt has:\n\n- an item\n",
+            "#### Lists\n\n- an item\n\nAnd more.\n",
         ),
       ),
-    ).toThrow(/1\.7\.0 that can't be read: - an item/)
+    ).toThrow(/1\.7\.0 that can't be read: And more/)
   })
 
   it("refuses a line it can't place, rather than leave it out", () => {

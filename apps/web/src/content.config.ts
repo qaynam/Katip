@@ -79,6 +79,7 @@ const release = z.object({
         z.object({
           name: z.string(),
           paragraphs: z.array(z.string()),
+          points: z.array(z.string()),
           images: z.array(z.object({ src: z.string(), alt: z.string() })),
         }),
       ),

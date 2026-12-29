@@ -34,8 +34,8 @@ const KIND_HEADINGS: ReadonlyArray<readonly [RegExp, keyof ReleaseCounts]> = [
 
 /**
  * How many changes the English notes of `version` list under each kind: a change is a `####`
- * heading, or a `- ` item in the notes of versions written as lists. Null when the changelog has
- * no notes for `version`, as between releases.
+ * heading, or a `- ` item in the notes of versions written as lists, outside any such heading.
+ * Null when the changelog has no notes for `version`, as between releases.
  */
 export const releaseCountsOf = (changelog: string, version: string): ReleaseCounts | null => {
   let notes: string
@@ -47,13 +47,18 @@ export const releaseCountsOf = (changelog: string, version: string): ReleaseCoun
   const counts = { new: 0, improved: 0, fixed: 0 }
   let inEnglish = false
   let kind: keyof ReleaseCounts | null = null
+  let underHeading = false
   for (const line of notes.split("\n")) {
     if (line.startsWith("## ")) {
       inEnglish = line === "## English"
       kind = null
     } else if (inEnglish && line.startsWith("### ")) {
       kind = KIND_HEADINGS.find(([heading]) => heading.test(line))?.[1] ?? null
-    } else if (inEnglish && kind !== null && (line.startsWith("#### ") || line.startsWith("- "))) {
+      underHeading = false
+    } else if (inEnglish && kind !== null && line.startsWith("#### ")) {
+      counts[kind] += 1
+      underHeading = true
+    } else if (inEnglish && kind !== null && !underHeading && line.startsWith("- ")) {
       counts[kind] += 1
     }
   }

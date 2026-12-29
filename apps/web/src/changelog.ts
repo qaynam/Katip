@@ -12,6 +12,7 @@ export interface Change {
   readonly name: string
   /** What changed, in one paragraph or more, each as inline HTML. */
   readonly paragraphs: ReadonlyArray<string>
+  readonly points: ReadonlyArray<string>
   /** Shown after the paragraphs. */
   readonly images: ReadonlyArray<ChangeImage>
 }
@@ -36,6 +37,7 @@ const LANGUAGE_HEADING = /^## (English|日本語)$/
 const GROUP_HEADING = /^### (?:\S+ )?(New|Improved|Fixed)$/
 const HEADED_CHANGE = /^#### (.+)$/
 const LISTED_CHANGE = /^- \*\*(.+?)\*\* — (.+)$/
+const POINT = /^- (.+)$/
 // Not from any host: the Content-Security-Policy in public/_headers lets in images from Gyazo only
 const IMAGE = /^!\[(.+?)\]\((https:\/\/i\.gyazo\.com\/[^\s()]+)\)$/
 // Lists, quotes, other headings and other images, which the site would show as plain text or not
@@ -77,6 +79,7 @@ interface DraftChange {
   readonly headed: boolean
   /** The lines of each paragraph, as Markdown. */
   readonly paragraphs: Array<Array<string>>
+  readonly points: Array<string>
   readonly images: Array<ChangeImage>
 }
 
@@ -95,10 +98,10 @@ const finish = (draft: Draft): Release => {
   }
   const unexplained = draft.groups
     .flatMap((group) => group.changes)
-    .find((change) => change.paragraphs.length === 0)
+    .find((change) => change.paragraphs.length === 0 && change.points.length === 0)
   if (unexplained !== undefined) {
     throw new Error(
-      `CHANGELOG.md has nothing under "${unexplained.name}" in ${draft.version}, which needs a paragraph on what changed`,
+      `CHANGELOG.md has nothing under "${unexplained.name}" in ${draft.version}, which needs a paragraph or a list on what changed`,
     )
   }
   return {
@@ -107,9 +110,10 @@ const finish = (draft: Draft): Release => {
     summary: inlineHtml(draft.summary.join(" ")),
     groups: draft.groups.map(({ kind, changes }) => ({
       kind,
-      changes: changes.map(({ name, paragraphs, images }) => ({
+      changes: changes.map(({ name, paragraphs, points, images }) => ({
         name: inlineHtml(name),
         paragraphs: paragraphs.map((lines) => inlineHtml(lines.join(" "))),
+        points: points.map(inlineHtml),
         images,
       })),
     })),
@@ -120,13 +124,15 @@ const finish = (draft: Draft): Release => {
  * The English notes of every released version in CHANGELOG.md, in the order the file lists them,
  * which is newest first. Unreleased changes are left out, as is each version's Japanese part.
  *
- * A change is either under a `####` heading of its own, with its paragraphs after it, or an item of a
- * list led by its bold name, as versions up to 1.14.0 have them. A change under a heading may end
- * with images on Gyazo, each on a line of its own as `![what it shows](https://i.gyazo.com/…)`.
+ * A change is either under a `####` heading of its own, with paragraphs after it, a list of `- `
+ * items after those, or both, or an item of a list led by its bold name, as versions up to 1.14.0
+ * have them. A change under a heading may end with images on Gyazo, each on a line of its own as
+ * `![what it shows](https://i.gyazo.com/…)`.
  *
  * @throws Error when a version's English notes have a line that isn't the summary, a New, Improved
- * or Fixed heading, a change, or a paragraph or a closing image under a change's heading, or when
- * they lack a summary, changes or a paragraph under a change's heading.
+ * or Fixed heading, a change, or a paragraph, an item of its list or a closing image under a
+ * change's heading, or when they lack a summary, changes or a paragraph or list under a change's
+ * heading.
  */
 export const releasesIn = (changelog: string): ReadonlyArray<Release> => {
   const releases: Array<Release> = []
@@ -152,6 +158,7 @@ export const releasesIn = (changelog: string): ReadonlyArray<Release> => {
       const group = GROUP_HEADING.exec(line)
       const headed = HEADED_CHANGE.exec(line)
       const listed = LISTED_CHANGE.exec(line)
+      const point = POINT.exec(line)
       const image = IMAGE.exec(line)
       const currentGroup = draft.groups.at(-1)
       const currentChange = currentGroup?.changes.at(-1)
@@ -164,13 +171,21 @@ export const releasesIn = (changelog: string): ReadonlyArray<Release> => {
           name: headed[1] ?? "",
           headed: true,
           paragraphs: [],
+          points: [],
           images: [],
         })
+      } else if (
+        currentChange?.headed === true &&
+        currentChange.images.length === 0 &&
+        point !== null
+      ) {
+        currentChange.points.push(point[1] ?? "")
       } else if (currentGroup !== undefined && listed !== null) {
         currentGroup.changes.push({
           name: listed[1] ?? "",
           headed: false,
           paragraphs: [[listed[2] ?? ""]],
+          points: [],
           images: [],
         })
       } else if (currentChange?.headed === true && image !== null) {
@@ -178,6 +193,7 @@ export const releasesIn = (changelog: string): ReadonlyArray<Release> => {
       } else if (
         currentChange?.headed === true &&
         currentChange.images.length === 0 &&
+        currentChange.points.length === 0 &&
         !OTHER_MARKDOWN_BLOCK.test(line)
       ) {
         const paragraph = currentChange.paragraphs.at(-1)
