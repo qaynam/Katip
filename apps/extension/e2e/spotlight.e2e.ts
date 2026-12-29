@@ -6,6 +6,7 @@ import { launchWithExtension } from "./browser-launch"
 import { EXTENSION_DIR } from "./extension-dir"
 import { expect, test } from "./fixtures"
 import {
+  chromeVersionOf,
   isSplitViewAvailable,
   openPages,
   pagesInBrowser,
@@ -457,6 +458,13 @@ const takeScreenshotToEdit = async (
   return opened
 }
 
+// Not one system: the browser runs on the machine the tests run on, a Mac or Linux in CI
+const SYSTEM_NAMES: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: "macOS",
+  linux: "Linux",
+  win32: "Windows",
+}
+
 testPicturingEveryPage(
   "Take Screenshot keeps the picture in the media, opens it there to edit, and saves it as edited",
   async ({ site, context, sidebar, background }) => {
@@ -491,7 +499,7 @@ testPicturingEveryPage(
       Zoom: "100%",
       Space: "Home",
       Browser: expect.stringMatching(/^\S.* \d+$/),
-      System: expect.stringMatching(/^macOS \(/),
+      System: expect.stringMatching(new RegExp(`^${SYSTEM_NAMES[process.platform]} \\(`)),
     })
     await media
       .getByRole("radiogroup", { name: "Padding" })
@@ -831,6 +839,10 @@ test("Unload Other Tabs lets go of the window's other tabs, keeping the one show
   sidebar,
   background,
 }) => {
+  test.skip(
+    (await chromeVersionOf(background)) < 156,
+    "headless Chrome 149 crashes on tabs.discard (156 does not)",
+  )
   await openPages(background, [`${site}/a`, `${site}/b`, `${site}/c`])
   await expect(temporaryTitles(sidebar)).toHaveText(["Page /c", "Page /b", "Page /a"])
   const spotlight = await openSpotlightOver(context, sidebar, background, `${site}/b`)

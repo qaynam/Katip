@@ -72,6 +72,9 @@ export const temporaryTitles = (sidebar: Page) =>
 export const isSplitViewAvailable = (background: Worker) =>
   background.evaluate(() => typeof chrome.tabs.createSplit === "function")
 
+export const chromeVersionOf = (background: Worker) =>
+  background.evaluate(() => Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0))
+
 /**
  * `ratio` is the drop height within the target: near the top inserts before, near the bottom
  * after, and the middle of a folder drops into it. The drag starts at the middle of the source,
